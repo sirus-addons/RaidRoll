@@ -2,7 +2,7 @@
 ## X-Compatible-With: 40000
 ## Title: Raid Roll - EPGP
 ## Author: Musou
-## Notes: |@Version: 3@|Used to track EPGP
+## Notes: |@Version: 4@|Used to track EPGP
 ## Dependencies: RaidRoll
 
 RaidRoll_EPGP.lua
