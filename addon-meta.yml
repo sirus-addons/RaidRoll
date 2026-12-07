@@ -1,5 +1,5 @@
 name: RaidRoll
 description: README.md
-version: 3
+version: 4
 category: 14
 directories: ["RaidRoll", "RaidRoll_EPGP", "RaidRoll_LootTracker"]
