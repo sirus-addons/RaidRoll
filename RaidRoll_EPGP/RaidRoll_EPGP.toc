@@ -1,7 +1,7 @@
-## Interface: 30300
+## Interface: 50400
 ## X-Compatible-With: 40000
 ## Title: Raid Roll - EPGP
-## Author: Musou
+## Author: Sirus
 ## Notes: |@Version: 4@|Used to track EPGP
 ## Dependencies: RaidRoll
 

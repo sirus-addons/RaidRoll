@@ -244,7 +244,7 @@ function RR_ExtraFrame_Options()
                 Winner = string.upper(string.sub(Winner, 1, 1)) .. string.lower(string.sub(Winner, 2))
             end
 
-            if RaidRoll_DBPC[UnitName("player")]["RR_EPGP_Enabled"] == true then
+            if RR_EPGPHasLoaded and RaidRoll_DBPC[UnitName("player")].RR_EPGP_Enabled then
                 if rr_Item[rr_CurrentRollID] == "ID #" .. rr_CurrentRollID then
                     Winner_Message = string.format(RAIDROLL_LOCALE["won_PR_value"], Winner, EPGP)
                 else
@@ -261,9 +261,10 @@ function RR_ExtraFrame_Options()
             Winner_Message = string.format(RAIDROLL_LOCALE["No_winner_for"], rr_Item[rr_CurrentRollID])
         end
 
-		SendChatMessage(Winner_Message, rr_AnnounceType)
+		if not IsInGroup() then return RR_Test(Winner_Message) end
+		SendChatMessage(Winner_Message, RR_GroupChannel())
 															
-        if RR_RollCheckBox_GuildAnnounce:GetChecked() then
+        if IsInGuild() and RR_RollCheckBox_GuildAnnounce:GetChecked() then
             if RR_RollCheckBox_GuildAnnounce_Officer:GetChecked() then
                 SendChatMessage(Winner_Message, "OFFICER")
             else
@@ -291,18 +292,9 @@ function RR_ExtraFrame_Options()
 						RR_HasAnnounced_5_Sec = true
 
 						-- What channel to announce it in?
-						if GetNumRaidMembers() ~= 0 then
-							-- raid
-							rr_AnnounceType = "RAID"
-						elseif GetNumPartyMembers() > 0 then
-							-- party
-							rr_AnnounceType = "PARTY"
-						else
-							-- say
-							rr_AnnounceType = "SAY"
-						end
+						rr_AnnounceType = RR_GroupChannel()
 																		
-						if RaidRoll_DBPC[UnitName("player")]["RR_RollCheckBox_No_countdown"] == false then
+						if IsInGroup() and RaidRoll_DBPC[UnitName("player")]["RR_RollCheckBox_No_countdown"] == false then
 							SendChatMessage(RAIDROLL_LOCALE["Finishing_Rolling_Early"], rr_AnnounceType)
 						end
 																		
@@ -653,119 +645,80 @@ function RR_FinishRolling(dontannounce, settime)
 			RR_Test("XX>><<>><><><><")
 		end
 		
-		if Winner  ~= "" and rr_Item[rr_CurrentRollID] ~= "ID #" .. rr_CurrentRollID and (time() > RR_Timestamp + 60 or rr_CurrentRollID ~= rr_rollID) then
+		if Winner  ~= "" and rr_Item[rr_CurrentRollID] ~= "ID #" .. rr_CurrentRollID and (time() >= RR_Timestamp + 60 or rr_CurrentRollID ~= rr_rollID) then
 			if RaidRoll_DB["debug2"] == true then RR_Test("---- Awarding Loot ----" ) end
 		-- Get the number of items on the body
-			local numLootItems = GetNumLootItems()
-			local WeHaveFoundTheItem = false
-			
-			if RaidRoll_DB["debug2"] == true then RR_Test(numLootItems .. " items found.") end
-			
-			for i = 1, numLootItems do
-			-- If its an item
-				if LootSlotIsItem(i) then
-					if WeHaveFoundTheItem == false then
-						local ItemLink1 = GetLootSlotLink(i)
-						local ItemLink2 = rr_Item[rr_CurrentRollID]
-						
-						local _, itemId1, _ = strsplit(":", ItemLink1, 3)
-						local _, itemId2, _ = strsplit(":", ItemLink2, 3)
-
-						if RaidRoll_DB["debug2"] == true then 
-							RR_Test("--------Item " .. i .. "-------")
-							RR_Test(ItemLink1) 
-							RR_Test(itemId1)							
-							RR_Test(ItemLink2) 
-							RR_Test(itemId2)
-							RR_Test("--------------------")
-						end
-							
-						if itemId1 == itemId2 then
-							if RaidRoll_DB["debug2"] == true then RR_Test("Item Found, it was item #" ..i) end
-							WeHaveFoundTheItem = true
-							
-							RR_GiveLoot(Winner, i)
-						end
-					end
+			local key = RR_ItemKey(rr_Item[rr_CurrentRollID])
+			local found
+			for i = 1, GetNumLootItems() do
+				if GetLootSlotType(i) == LOOT_SLOT_ITEM and key and RR_ItemKey(GetLootSlotLink(i)) == key then
+					found = true
+					if RR_GiveLoot(Winner, i, rr_CurrentRollID) then return end
 				end
 			end
-			
-			if WeHaveFoundTheItem == false then
+			if found then
+				RR_Test(RAIDROLL_LOCALE["Loot_Changed"])
+			else
 				RR_Test(rr_Item[rr_CurrentRollID] .. " " .. RAIDROLL_LOCALE["item_not_found"])
 			end
 		end
 	end
 end 
 
-function RR_GiveLoot(player, slot)
-	if RaidRoll_DB["debug2"] == true then 
-		RR_Test("---- RR_GiveLoot ----") 
-		RR_Test("Player: " .. player) 
-		RR_Test("Slot: " .. slot) 
-		RR_Test("Item: " .. GetLootSlotLink(slot))
-	end	
-	
+local assignedSlots = {}
+
+local function CandidateForSlot(player, slot)
+	for i = 1, MAX_RAID_MEMBERS do
+		local candidate = GetMasterLootCandidate(slot, i)
+		if candidate and strlower(Ambiguate(candidate, "none")) == strlower(player) then return i end
+	end
+end
+
+local function ValidateAssignment(request)
+	if not request or request.sent or not RR_IsMasterLooter() or request.epoch ~= RR_LootEpoch then return end
+	if request.rollID then
+		if rr_CurrentRollID ~= request.rollID or RR_ItemKey(rr_Item[request.rollID]) ~= request.key
+			or RR_FindWinner(request.rollID) ~= request.name then return end
+	end
+	local slot = request.slot
+	local assigned = assignedSlots[slot]
+	if assigned and assigned.epoch == RR_LootEpoch and assigned.untilTime > GetTime() then return end
+	if slot < 1 or slot > GetNumLootItems() or GetLootSlotType(slot) ~= LOOT_SLOT_ITEM then return end
+	if RR_ItemKey(GetLootSlotLink(slot)) ~= request.key or RR_LootSource(slot) ~= request.source then return end
+	local _, _, quantity, _, locked = GetLootSlotInfo(slot)
+	if locked or not quantity or quantity ~= request.quantity then return end
+	return CandidateForSlot(request.name, slot)
+end
+
+function RR_GiveLoot(player, slot, rollID)
+	local link = GetLootSlotLink(slot)
+	local key = RR_ItemKey(link)
+	if not key or not player or not RR_IsMasterLooter() then return end
+	local request = {
+		name = Ambiguate(player, "none"), slot = slot, key = key, epoch = RR_LootEpoch, rollID = rollID,
+		quantity = select(3, GetLootSlotInfo(slot)), source = RR_LootSource(slot)
+	}
+	if not ValidateAssignment(request) then return end
 	StaticPopupDialogs["RaidRollGiveLoot"] = {
-		text = string.format(RAIDROLL_LOCALE["Are_You_Sure"], GetLootSlotLink(slot), player),
+		text = RAIDROLL_LOCALE["Are_You_Sure"],
 		button1 = RAIDROLL_LOCALE["Give_to"] .. " " .. player,
 		button2 = RAIDROLL_LOCALE["Cancel"],
-		OnAccept = function()
-		    RR_ReallyGiveLoot(player, slot)
-		end,
+		OnAccept = function(_, data) RR_ReallyGiveLoot(data) end,
 		timeout = 0,
 		whileDead = true,
 		hideOnEscape = true,
 	}
-	
-	StaticPopup_Show("RaidRollGiveLoot")
-end 
+	return StaticPopup_Show("RaidRollGiveLoot", link, player, request)
+end
 
-function RR_ReallyGiveLoot(player, slot)
-
-	if RaidRoll_DB["debug2"] == true then RR_Test("Giving " .. player .. " the loot in slot " .. slot) end
-
-	local FoundPlayer = false
-	
-	for i = 1, 40 do
-		if GetMasterLootCandidate(i) ~= nil then
-			if RaidRoll_DB["debug"] == true then RR_Test(i .. ": " .. GetMasterLootCandidate(i)) end
-			
-			if (string.lower(GetMasterLootCandidate(i)) == string.lower(player)) then
-				FoundPlayer = true
-							--    Item ID, Player ID
-				GiveMasterLoot(slot, i);
-				
-				if RaidRoll_DBPC[UnitName("player")]["RR_RollCheckBox_Auto_Close"] == true then
-					RR_RollFrame:Hide()
-				end	
-			end	
-		end
-	end
-	
-	if GetNumRaidMembers() == 0 then
-		for i = 1, GetNumPartyMembers()+1 do
-			if GetMasterLootCandidate(i) ~= nil then
-				if RaidRoll_DB["debug"] == true then RR_Test(i .. ": " .. GetMasterLootCandidate(i)) end
-				
-				if (string.lower(GetMasterLootCandidate(i)) == string.lower(player)) then
-					FoundPlayer = true
-					
-				--    Item ID, Player ID
-					if RaidRoll_DB["debug"] == true then RR_Test("Slot: " .. slot .. " Item: " .. i) end 
-					
-					GiveMasterLoot(slot, i);
-					if RaidRoll_DBPC[UnitName("player")]["RR_RollCheckBox_Auto_Close"] == true then
-						RR_RollFrame:Hide()
-					end	
-				end				
-			end
-		end
-	end
-	
-	if FoundPlayer == false then
-		RR_Test(player .. " could not be found or is not eligable for the loot.")
-	end
-end 
+function RR_ReallyGiveLoot(request)
+	local id = ValidateAssignment(request)
+	if not id then return RR_Test(RAIDROLL_LOCALE["Loot_Changed"]) end
+	request.sent = true
+	assignedSlots[request.slot] = {epoch = RR_LootEpoch, untilTime = GetTime() + 10}
+	GiveMasterLoot(request.slot, id)
+	if RaidRoll_DBPC[UnitName("player")].RR_RollCheckBox_Auto_Close then RR_CloseWindow() end
+end
 
 function RR_DoYouWantToMarkThem(player)
 

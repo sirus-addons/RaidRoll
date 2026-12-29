@@ -4,6 +4,7 @@ function Setup_RR_Panel()
 
     RaidRoll_Panel = {}
     RaidRoll_Panel.panel = CreateFrame("Frame", "Raid Roll Panel", UIParent)
+    RaidRoll_Panel.panel:Hide()
     -- Register in the Interface Addon Options GUI
     -- Set the name for the Category for the Options Panel
     RaidRoll_Panel.panel.name = "Raid Roll"
@@ -13,6 +14,7 @@ function Setup_RR_Panel()
  
     RaidRoll_PriorityPanel = {}
     RaidRoll_PriorityPanel = CreateFrame("Frame", "Raid Roll Priority Panel", UIParent)
+    RaidRoll_PriorityPanel:Hide()
     -- Register in the Interface Addon Options GUI
     -- Set the name for the Category for the Options Panel
     RaidRoll_PriorityPanel.name = "Priority"
@@ -23,6 +25,7 @@ function Setup_RR_Panel()
     if RaidRoll_LootTrackerLoaded == true then
         RaidRoll_LootPanel = {}
         RaidRoll_LootPanel = CreateFrame("Frame", "Raid Roll Loot Panel", UIParent)
+        RaidRoll_LootPanel:Hide()
         -- Register in the Interface Addon Options GUI
         -- Set the name for the Category for the Options Panel
         RaidRoll_LootPanel.name = "Loot Window"
@@ -50,7 +53,7 @@ function Setup_RR_Panel()
 	
 	Raid_Roll_PanelName_String:SetText("|cFFC41F3B" .. RAIDROLL_LOCALE["OPTIONSTITLE"])
 	if (GetLocale() ~= "zhTW") then
-		Raid_Roll_PanelName_String:SetFont("Fonts\\FRIZQT__.TTF", 16)
+		Raid_Roll_PanelName_String:SetFont(STANDARD_TEXT_FONT, 16)
 	end
 	if (GetLocale() == "zhCN") then
 		Raid_Roll_PanelName_String:SetFont("Fonts\\ZYKai_T.TTF", 20)
@@ -63,7 +66,7 @@ function Setup_RR_Panel()
 	
 	Raid_Roll_PanelName_String:SetText("|cFF2459FF" .. RAIDROLL_LOCALE["General_Settings"])
 	if (GetLocale() ~= "zhTW") then
-		Raid_Roll_PanelName_String:SetFont("Fonts\\FRIZQT__.TTF", 16)
+		Raid_Roll_PanelName_String:SetFont(STANDARD_TEXT_FONT, 16)
 	end
 	if (GetLocale() == "zhCN") then
 		Raid_Roll_PanelName_String:SetFont("Fonts\\ZYKai_T.TTF", 15)
@@ -76,7 +79,7 @@ function Setup_RR_Panel()
 	RR_RollCheckBox_Unannounced_panel:SetPoint("TopLeft", RaidRoll_Panel.panel, "TopLeft",  30, -60)
 	_G["RR_RollCheckBox_Unannounced_panel" .. "Text"]:SetText("|cFFFFFFFF" .. RAIDROLL_LOCALE["Catch_Unannounced_Rolls"])
 	if (GetLocale() ~= "zhTW")  then
-		_G["RR_RollCheckBox_Unannounced_panel" .. "Text"]:SetFont("Fonts\\FRIZQT__.TTF", 12)
+		_G["RR_RollCheckBox_Unannounced_panel" .. "Text"]:SetFont(STANDARD_TEXT_FONT, 12)
 	end
 	if (GetLocale() == "zhCN") then
 		_G["RR_RollCheckBox_Unannounced_panel" .. "Text"]:SetFont("Fonts\\ZYKai_T.TTF", 15)
@@ -92,7 +95,7 @@ function Setup_RR_Panel()
 	RR_RollCheckBox_AllRolls_panel:SetPoint("TopLeft", RaidRoll_Panel.panel, "TopLeft",  30, -80)
 	_G["RR_RollCheckBox_AllRolls_panel" .. "Text"]:SetText("|cFFFFFFFF" .. RAIDROLL_LOCALE["Allow_all_rolls"])
 	if (GetLocale() ~= "zhTW") then
-		_G["RR_RollCheckBox_AllRolls_panel" .. "Text"]:SetFont("Fonts\\FRIZQT__.TTF", 12)
+		_G["RR_RollCheckBox_AllRolls_panel" .. "Text"]:SetFont(STANDARD_TEXT_FONT, 12)
 	end
 	if (GetLocale() == "zhCN") then
 		_G["RR_RollCheckBox_AllRolls_panel" .. "Text"]:SetFont("Fonts\\ZYKai_T.TTF", 15)
@@ -108,7 +111,7 @@ function Setup_RR_Panel()
 	RR_RollCheckBox_ExtraRolls_panel:SetPoint("TopLeft", RaidRoll_Panel.panel, "TopLeft",  30, -100)
 	_G["RaidRollCheckBox_ExtraRolls_panel" .. "Text"]:SetText("|cFFFFFFFF" .. RAIDROLL_LOCALE["Allow_Extra_Rolls"])
 	if (GetLocale() ~= "zhTW") then
-		_G["RaidRollCheckBox_ExtraRolls_panel" .. "Text"]:SetFont("Fonts\\FRIZQT__.TTF", 12)
+		_G["RaidRollCheckBox_ExtraRolls_panel" .. "Text"]:SetFont(STANDARD_TEXT_FONT, 12)
 	end
 	if (GetLocale() == "zhCN") then
 		_G["RaidRollCheckBox_ExtraRolls_panel" .. "Text"]:SetFont("Fonts\\ZYKai_T.TTF", 15)
@@ -124,7 +127,7 @@ function Setup_RR_Panel()
 	RR_RollCheckBox_GuildAnnounce:SetPoint("TopLeft", RaidRoll_Panel.panel, "TopLeft",  30, -120)
 	_G["RR_RollCheckBox_GuildAnnounce" .. "Text"]:SetText("|cFFFFFFFF" .. RAIDROLL_LOCALE["Announce_winner_to_guild"])
 	if (GetLocale() ~= "zhTW") then
-		_G["RR_RollCheckBox_GuildAnnounce" .. "Text"]:SetFont("Fonts\\FRIZQT__.TTF", 12)
+		_G["RR_RollCheckBox_GuildAnnounce" .. "Text"]:SetFont(STANDARD_TEXT_FONT, 12)
 	end
 	if (GetLocale() == "zhCN") then
 		_G["RR_RollCheckBox_GuildAnnounce" .. "Text"]:SetFont("Fonts\\ZYKai_T.TTF", 15)
@@ -140,7 +143,7 @@ function Setup_RR_Panel()
 	RR_RollCheckBox_GuildAnnounce_Officer:SetPoint("TopLeft", RaidRoll_Panel.panel, "TopLeft",  40, -135)
 	_G["RR_RollCheckBox_GuildAnnounce_Officer" .. "Text"]:SetText("|cFFFFFFFF" .. RAIDROLL_LOCALE["Use_officer_channel"])
 	if (GetLocale() ~= "zhTW") then
-		_G["RR_RollCheckBox_GuildAnnounce_Officer" .. "Text"]:SetFont("Fonts\\FRIZQT__.TTF", 10)
+		_G["RR_RollCheckBox_GuildAnnounce_Officer" .. "Text"]:SetFont(STANDARD_TEXT_FONT, 10)
 	end
 	if (GetLocale() == "zhCN") then
 		_G["RR_RollCheckBox_GuildAnnounce_Officer" .. "Text"]:SetFont("Fonts\\ZYKai_T.TTF", 14)
@@ -156,7 +159,7 @@ function Setup_RR_Panel()
 	RR_RollCheckBox_Auto_Announce:SetPoint("TopLeft", RaidRoll_Panel.panel, "TopLeft",  240, -60)
 	_G["RR_RollCheckBox_Auto_Announce" .. "Text"]:SetText("|cFFFFFFFF" .. RAIDROLL_LOCALE["Auto_Announce_Count"])
 	if (GetLocale() ~= "zhTW") then
-		_G["RR_RollCheckBox_Auto_Announce" .. "Text"]:SetFont("Fonts\\FRIZQT__.TTF", 12)
+		_G["RR_RollCheckBox_Auto_Announce" .. "Text"]:SetFont(STANDARD_TEXT_FONT, 12)
 	end
 	if (GetLocale() == "zhCN") then
 		_G["RR_RollCheckBox_Auto_Announce" .. "Text"]:SetFont("Fonts\\ZYKai_T.TTF", 15)
@@ -172,7 +175,7 @@ function Setup_RR_Panel()
 	RR_RollCheckBox_Auto_Close:SetPoint("TopLeft", RaidRoll_Panel.panel, "TopLeft",  240, -80)
 	_G["RR_RollCheckBox_Auto_Close" .. "Text"]:SetText("|cFFFFFFFF" .. RAIDROLL_LOCALE["Auto_Close_Window"])
 	if (GetLocale() ~= "zhTW") then
-		_G["RR_RollCheckBox_Auto_Close" .. "Text"]:SetFont("Fonts\\FRIZQT__.TTF", 12)
+		_G["RR_RollCheckBox_Auto_Close" .. "Text"]:SetFont(STANDARD_TEXT_FONT, 12)
 	end
 	if (GetLocale() == "zhCN") then
 		_G["RR_RollCheckBox_Auto_Close" .. "Text"]:SetFont("Fonts\\ZYKai_T.TTF", 15)
@@ -188,7 +191,7 @@ function Setup_RR_Panel()
 	RR_RollCheckBox_No_countdown:SetPoint("TopLeft", RaidRoll_Panel.panel, "TopLeft",  240, -100)
 	_G["RR_RollCheckBox_No_countdown" .. "Text"]:SetText("|cFFFFFFFF" .. RAIDROLL_LOCALE["No_countdown"])
 	if (GetLocale() ~= "zhTW") then
-		_G["RR_RollCheckBox_No_countdown" .. "Text"]:SetFont("Fonts\\FRIZQT__.TTF", 12)
+		_G["RR_RollCheckBox_No_countdown" .. "Text"]:SetFont(STANDARD_TEXT_FONT, 12)
 	end
 	if (GetLocale() == "zhCN") then
 		_G["RR_RollCheckBox_No_countdown" .. "Text"]:SetFont("Fonts\\ZYKai_T.TTF", 15)
@@ -204,7 +207,7 @@ function Setup_RR_Panel()
 	RR_RollCheckBox_Multi_Rollers:SetPoint("TopLeft", RaidRoll_Panel.panel, "TopLeft",  240, -120)
 	_G["RR_RollCheckBox_Multi_Rollers" .. "Text"]:SetText("|cFFFFFFFF" .. RAIDROLL_LOCALE["Multi_Rollers"])
 	if (GetLocale() ~= "zhTW") then
-		_G["RR_RollCheckBox_Multi_Rollers" .. "Text"]:SetFont("Fonts\\FRIZQT__.TTF", 12)
+		_G["RR_RollCheckBox_Multi_Rollers" .. "Text"]:SetFont(STANDARD_TEXT_FONT, 12)
 	end
 	if (GetLocale() == "zhCN") then
 		_G["RR_RollCheckBox_Multi_Rollers" .. "Text"]:SetFont("Fonts\\ZYKai_T.TTF", 15)
@@ -220,7 +223,7 @@ function Setup_RR_Panel()
 	
 	Raid_Roll_Display_Settings:SetText("|cFF2459FF" .. RAIDROLL_LOCALE["Raid_Roll_Display_Settings"])
 	if (GetLocale() ~= "zhTW") then
-		Raid_Roll_Display_Settings:SetFont("Fonts\\FRIZQT__.TTF", 16)
+		Raid_Roll_Display_Settings:SetFont(STANDARD_TEXT_FONT, 16)
 	end
 	if (GetLocale() == "zhCN") then
 		Raid_Roll_Display_Settings:SetFont("Fonts\\ZYKai_T.TTF", 15)
@@ -233,7 +236,7 @@ function Setup_RR_Panel()
 	RR_RollCheckBox_ShowRanks_panel:SetPoint("TopLeft", RaidRoll_Panel.panel, "TopLeft",  30, -180)
 	_G["RaidRollCheckBox_ShowRanks_panel" .. "Text"]:SetText("|cFFFFFFFF" .. RAIDROLL_LOCALE["Show_Rank_Beside_Name"])
 	if (GetLocale() ~= "zhTW") then
-		_G["RaidRollCheckBox_ShowRanks_panel" .. "Text"]:SetFont("Fonts\\FRIZQT__.TTF", 12)
+		_G["RaidRollCheckBox_ShowRanks_panel" .. "Text"]:SetFont(STANDARD_TEXT_FONT, 12)
 	end
 	if (GetLocale() == "zhCN") then
 		_G["RaidRollCheckBox_ShowRanks_panel" .. "Text"]:SetFont("Fonts\\ZYKai_T.TTF", 15)
@@ -249,7 +252,7 @@ function Setup_RR_Panel()
 	RR_RollCheckBox_ShowGroupNumber_panel:SetPoint("TopLeft", RaidRoll_Panel.panel, "TopLeft",  30, -200)
 	_G["RR_RollCheckBox_ShowGroupNumber_panel" .. "Text"]:SetText("|cFFFFFFFF" .. RAIDROLL_LOCALE["Show_Group_Beside_Name"])
 	if (GetLocale() ~= "zhTW") then
-		_G["RR_RollCheckBox_ShowGroupNumber_panel" .. "Text"]:SetFont("Fonts\\FRIZQT__.TTF", 12)
+		_G["RR_RollCheckBox_ShowGroupNumber_panel" .. "Text"]:SetFont(STANDARD_TEXT_FONT, 12)
 	end
 	if (GetLocale() == "zhCN") then
 		_G["RR_RollCheckBox_ShowGroupNumber_panel" .. "Text"]:SetFont("Fonts\\ZYKai_T.TTF", 15)
@@ -265,7 +268,7 @@ function Setup_RR_Panel()
 	RR_RollCheckBox_ShowClassColors_panel:SetPoint("TopLeft", RaidRoll_Panel.panel, "TopLeft",  240, -180)
 	_G["RR_RollCheckBox_ShowClassColors_panel" .. "Text"]:SetText("|cFFFFFFFF" .. RAIDROLL_LOCALE["Show_Class_Colors"])
 	if (GetLocale() ~= "zhTW") then
-		_G["RR_RollCheckBox_ShowClassColors_panel" .. "Text"]:SetFont("Fonts\\FRIZQT__.TTF", 12)
+		_G["RR_RollCheckBox_ShowClassColors_panel" .. "Text"]:SetFont(STANDARD_TEXT_FONT, 12)
 	end
 	if (GetLocale() == "zhCN") then
 		_G["RR_RollCheckBox_ShowClassColors_panel" .. "Text"]:SetFont("Fonts\\ZYKai_T.TTF", 15)
@@ -281,7 +284,7 @@ function Setup_RR_Panel()
 	
 	Raid_Roll_EPGP_Settings:SetText("|cFF2459FF" .. RAIDROLL_LOCALE["Raid_Roll_EPGP_Settings"])
 	if (GetLocale() ~= "zhTW") then
-		Raid_Roll_EPGP_Settings:SetFont("Fonts\\FRIZQT__.TTF", 16)
+		Raid_Roll_EPGP_Settings:SetFont(STANDARD_TEXT_FONT, 16)
 	end
 	if (GetLocale() == "zhCN") then
 		Raid_Roll_EPGP_Settings:SetFont("Fonts\\ZYKai_T.TTF", 15)
@@ -294,7 +297,7 @@ function Setup_RR_Panel()
 	RR_RollCheckBox_EPGPMode_panel:SetPoint("TopLeft", RaidRoll_Panel.panel, "TopLeft",  30, -250)
 	_G["RR_RollCheckBox_EPGPMode_panel" .. "Text"]:SetText("|cFFFFFFFF" .. RAIDROLL_LOCALE["Enable_EPGP_mode"])
 	if (GetLocale() ~= "zhTW") then
-		_G["RR_RollCheckBox_EPGPMode_panel" .. "Text"]:SetFont("Fonts\\FRIZQT__.TTF", 12)
+		_G["RR_RollCheckBox_EPGPMode_panel" .. "Text"]:SetFont(STANDARD_TEXT_FONT, 12)
 	end
 	if (GetLocale() == "zhCN") then
 		_G["RR_RollCheckBox_EPGPMode_panel" .. "Text"]:SetFont("Fonts\\ZYKai_T.TTF", 15)
@@ -310,7 +313,7 @@ function Setup_RR_Panel()
 	RR_RollCheckBox_EPGPThreshold_panel:SetPoint("TopLeft", RaidRoll_Panel.panel, "TopLeft",  40, -265)
 	_G["RR_RollCheckBox_EPGPThreshold_panel" .. "Text"]:SetText("|cFFFFFFFF" .. RAIDROLL_LOCALE["Enable_threshold_levels"])
 	if (GetLocale() ~= "zhTW") then
-		_G["RR_RollCheckBox_EPGPThreshold_panel" .. "Text"]:SetFont("Fonts\\FRIZQT__.TTF", 10)
+		_G["RR_RollCheckBox_EPGPThreshold_panel" .. "Text"]:SetFont(STANDARD_TEXT_FONT, 10)
 	end
 	if (GetLocale() == "zhCN") then
 		_G["RR_RollCheckBox_EPGPThreshold_panel" .. "Text"]:SetFont("Fonts\\ZYKai_T.TTF", 14)
@@ -326,7 +329,7 @@ function Setup_RR_Panel()
 	RR_RollCheckBox_Enable_Alt_Mode:SetPoint("TopLeft", RaidRoll_Panel.panel, "TopLeft",  40, -280)
 	_G["RR_RollCheckBox_Enable_Alt_Mode" .. "Text"]:SetText("|cFFFFFFFF" .. RAIDROLL_LOCALE["Enable_Alt_Mode"])
 	if (GetLocale() ~= "zhTW") then
-		_G["RR_RollCheckBox_Enable_Alt_Mode" .. "Text"]:SetFont("Fonts\\FRIZQT__.TTF", 10)
+		_G["RR_RollCheckBox_Enable_Alt_Mode" .. "Text"]:SetFont(STANDARD_TEXT_FONT, 10)
 	end
 	if (GetLocale() == "zhCN") then
 		_G["RR_RollCheckBox_Enable_Alt_Mode" .. "Text"]:SetFont("Fonts\\ZYKai_T.TTF", 14)
@@ -342,7 +345,7 @@ function Setup_RR_Panel()
 	
 	Raid_Roll_Misc_Settings:SetText("|cFF2459FF" .. RAIDROLL_LOCALE["Raid_Roll_Misc_Settings"])
 	if (GetLocale() ~= "zhTW") then
-		Raid_Roll_Misc_Settings:SetFont("Fonts\\FRIZQT__.TTF", 16)
+		Raid_Roll_Misc_Settings:SetFont(STANDARD_TEXT_FONT, 16)
 	end
 	if (GetLocale() == "zhCN") then
 		Raid_Roll_Misc_Settings:SetFont("Fonts\\ZYKai_T.TTF", 15)
@@ -355,7 +358,7 @@ function Setup_RR_Panel()
 	RR_RollCheckBox_Track_Bids:SetPoint("TopLeft", RaidRoll_Panel.panel, "TopLeft",  250, -250)
 	_G["RR_RollCheckBox_Track_Bids" .. "Text"]:SetText("|cFFFFFFFF" .. RAIDROLL_LOCALE["Track_Bids"])
 	if (GetLocale() ~= "zhTW") then
-		_G["RR_RollCheckBox_Track_Bids" .. "Text"]:SetFont("Fonts\\FRIZQT__.TTF", 12)
+		_G["RR_RollCheckBox_Track_Bids" .. "Text"]:SetFont(STANDARD_TEXT_FONT, 12)
 	end
 	if (GetLocale() == "zhCN") then
 		_G["RR_RollCheckBox_Track_Bids" .. "Text"]:SetFont("Fonts\\ZYKai_T.TTF", 15)
@@ -371,7 +374,7 @@ function Setup_RR_Panel()
 	RR_RollCheckBox_Num_Not_Req:SetPoint("TopLeft", RaidRoll_Panel.panel, "TopLeft",  260, -265)
 	_G["RR_RollCheckBox_Num_Not_Req" .. "Text"]:SetText("|cFFFFFFFF" .. RAIDROLL_LOCALE["Number not required"])
 	if (GetLocale() ~= "zhTW") then
-		_G["RR_RollCheckBox_Num_Not_Req" .. "Text"]:SetFont("Fonts\\FRIZQT__.TTF", 10)
+		_G["RR_RollCheckBox_Num_Not_Req" .. "Text"]:SetFont(STANDARD_TEXT_FONT, 10)
 	end
 	if (GetLocale() == "zhCN") then
 		_G["RR_RollCheckBox_Num_Not_Req" .. "Text"]:SetFont("Fonts\\ZYKai_T.TTF", 14)
@@ -387,7 +390,7 @@ function Setup_RR_Panel()
 	RR_RollCheckBox_Track_EPGPSays:SetPoint("TopLeft", RaidRoll_Panel.panel, "TopLeft",  250, -280)
 	_G["RR_RollCheckBox_Track_EPGPSays" .. "Text"]:SetText("|cFFFFFFFF" .. RAIDROLL_LOCALE["Track_EPGPSays"])
 	if (GetLocale() ~= "zhTW") then
-		_G["RR_RollCheckBox_Track_EPGPSays" .. "Text"]:SetFont("Fonts\\FRIZQT__.TTF", 12)
+		_G["RR_RollCheckBox_Track_EPGPSays" .. "Text"]:SetFont(STANDARD_TEXT_FONT, 12)
 	end
 	if (GetLocale() == "zhCN") then
 		_G["RR_RollCheckBox_Track_EPGPSays" .. "Text"]:SetFont("Fonts\\ZYKai_T.TTF", 15)
@@ -403,7 +406,7 @@ function Setup_RR_Panel()
 	Raid_Roll_PanelName_String:SetJustifyH("LEFT")
 	
 	Raid_Roll_PanelName_String:SetText("|cFF2459FF" .. RAIDROLL_LOCALE["Priorities"])
-	Raid_Roll_PanelName_String:SetFont("Fonts\\FRIZQT__.TTF", 16)
+	Raid_Roll_PanelName_String:SetFont(STANDARD_TEXT_FONT, 16)
 	--]]
 
     -------------------- SLIDER BAR 1 : Scale--------------------------------
@@ -415,7 +418,7 @@ function Setup_RR_Panel()
 	
 	Raid_Roll_ScalePanelName_String:SetText("|cFF69CCF0" .. RAIDROLL_LOCALE["Set_Scale"])
 	if (GetLocale() ~= "zhTW") then
-		Raid_Roll_ScalePanelName_String:SetFont("Fonts\\FRIZQT__.TTF", 14)
+		Raid_Roll_ScalePanelName_String:SetFont(STANDARD_TEXT_FONT, 14)
 	end
 	if (GetLocale() == "zhCN") then
 		Raid_Roll_ScalePanelName_String:SetFont("Fonts\\ZYKai_T.TTF", 15)
@@ -460,7 +463,7 @@ function Setup_RR_Panel()
 	
 	Raid_Roll_PanelName_String:SetText("|cFF69CCF0" .. RAIDROLL_LOCALE["Set_Extra_Rank_Width"])
 	if (GetLocale() ~= "zhTW") then
-		Raid_Roll_PanelName_String:SetFont("Fonts\\FRIZQT__.TTF", 14)
+		Raid_Roll_PanelName_String:SetFont(STANDARD_TEXT_FONT, 14)
 	end
 	if (GetLocale() == "zhCN") then
 		Raid_Roll_PanelName_String:SetFont("Fonts\\ZYKai_T.TTF", 15)
@@ -503,7 +506,7 @@ function Setup_RR_Panel()
 	
 	Raid_Roll_PanelName_String:SetText("|cFF69CCF0" .. RAIDROLL_LOCALE["Set_Rolling_Time"])
 	if (GetLocale() ~= "zhTW") then
-		Raid_Roll_PanelName_String:SetFont("Fonts\\FRIZQT__.TTF", 14)
+		Raid_Roll_PanelName_String:SetFont(STANDARD_TEXT_FONT, 14)
 	end
 	if (GetLocale() == "zhCN") then
 		Raid_Roll_PanelName_String:SetFont("Fonts\\ZYKai_T.TTF", 15)
@@ -568,7 +571,7 @@ function Setup_RR_Panel()
 	RR_RollCheckBox_RankPrio_panel:SetPoint("TopLeft", RR_Panel_GuildRankFrame, "TopLeft", 8, -7)
 	_G["RaidRollCheckBox_RankPrio_panel" .. "Text"]:SetText("|cFFFFFFFF" .. RAIDROLL_LOCALE["Give_Higher_Ranks_Priority"])
 	if (GetLocale() ~= "zhTW") then
-		_G["RaidRollCheckBox_RankPrio_panel" .. "Text"]:SetFont("Fonts\\FRIZQT__.TTF", 12)
+		_G["RaidRollCheckBox_RankPrio_panel" .. "Text"]:SetFont(STANDARD_TEXT_FONT, 12)
 	end
 	if (GetLocale() == "zhCN") then
 		_G["RaidRollCheckBox_RankPrio_panel" .. "Text"]:SetFont("Fonts\\ZYKai_T.TTF", 15)
@@ -635,14 +638,11 @@ function RR_GuildRankUpdate()
 	if IsInGuild() then
 		RR_GetEPGPGuildData()
 		if _G["Raid_Roll_GuildRank_String" .. 1] ~= nil then
+			local ranks = math.min(10, GuildControlGetNumRanks() or 0)
 			for i = 1, 11 do
-				_G["Raid_Roll_GuildRank_String" .. i]:SetText("# " .. i .. " : " .. GuildControlGetRankName(i))
-				
-				if i == 10 then _G["Raid_Roll_GuildRank_String" .. i]:SetText("#" .. i .. ": " .. GuildControlGetRankName(i)) end
-				
-				--	/run RR_Test(GetGuildInfoText())
-				
-				if i == 11 then _G["Raid_Roll_GuildRank_String" .. i]:SetText(RAIDROLL_LOCALE["Not_in_Guild"]) end
+				local rank = i <= ranks and GuildControlGetRankName(i)
+				local label = i == 11 and RAIDROLL_LOCALE["Not_in_Guild"] or (rank and ("#" .. i .. " : " .. rank) or "")
+				_G["Raid_Roll_GuildRank_String" .. i]:SetText(label)
 			end
 		end
 	end

@@ -21,27 +21,22 @@ function RR_GetEPGPCharacterData(playerName)
 end
 
 function RR_EPGP_Setup()
-	if RR_EPGPHasLoaded == true then
-		local EPGP_Event = CreateFrame("Frame")
-		EPGP_Event:RegisterEvent("CHAT_MSG_RAID")
-		EPGP_Event:RegisterEvent("CHAT_MSG_OFFICER")
-		EPGP_Event:RegisterEvent("CHAT_MSG_GUILD")
-		EPGP_Event:RegisterEvent("CHAT_MSG_ADDON")
-		EPGP_Event:SetScript("OnEvent", EPGP_Event_Function)
-	end
-end
-
-function EPGP_Event_Function(self, event, ...)
-	local arg1, arg2, arg3, arg4, arg5, arg6 = ...
-	
-	if arg1 ~= nil then
-		local GuildString = string.lower(arg1)
-		if string.find(GuildString, "epgp") then 
-			if RaidRoll_DB["debug"] == true then RR_Test("EPGP String Found, updating guild info") end
-			if IsInGuild() then
-				RR_GetEPGPGuildData()
-				GuildRoster()
-			end
+	if not RR_EPGPHasLoaded then return end
+	RR_GetEPGPGuildData()
+	RegisterAddonMessagePrefix("EPGP")
+	local frame = CreateFrame("Frame")
+	frame:RegisterEvent("CHAT_MSG_ADDON")
+	frame:RegisterEvent("CHAT_MSG_OFFICER")
+	frame:RegisterEvent("CHAT_MSG_GUILD")
+	frame:RegisterEvent("CHAT_MSG_RAID")
+	frame:RegisterEvent("CHAT_MSG_INSTANCE_CHAT")
+	frame:SetScript("OnEvent", function(_, event, message, body)
+		if not IsInGuild() then return end
+		if event == "CHAT_MSG_ADDON" then
+			if message ~= "EPGP" or body ~= "CHANGES_FLUSHED" then return end
+		elseif not message or not strlower(message):find("epgp", 1, true) then
+			return
 		end
-	end
+		RR_RequestGuildRoster()
+	end)
 end

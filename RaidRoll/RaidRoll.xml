@@ -56,7 +56,7 @@
     </Frame>
     <Frame name="RR_RollFrame" inherits="RR_FrameTemplate" movable="true" enableMouse="true">
         <Layers>
-            <Layer level="MEDIUM">
+            <Layer level="ARTWORK">
                 <FontString name="RR_Itemname" inherits="GameFontNormal" text="Item Name">
                     <Anchors>
                         <Anchor point="TOPLEFT">
