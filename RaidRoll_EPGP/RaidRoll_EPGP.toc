@@ -1,8 +1,9 @@
 ## Interface: 50400
+## X-SIRUS-VERSION: 1
 ## X-Compatible-With: 40000
 ## Title: Raid Roll - EPGP
 ## Author: Sirus
-## Notes: |@Version: 4@|Used to track EPGP
+## Notes: Used to track EPGP
 ## Dependencies: RaidRoll
 
 RaidRoll_EPGP.lua

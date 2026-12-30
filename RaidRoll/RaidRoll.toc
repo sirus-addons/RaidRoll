@@ -1,8 +1,9 @@
 ## Interface: 50400
+## X-SIRUS-VERSION: 1
 ## X-Compatible-With: 40000
 ## Title: Raid Roll
 ## Author: Sirus
-## Notes: |@Version: 4@|An addon that can be used to perform Raid Rolls
+## Notes: An addon that can be used to perform Raid Rolls
 ## SavedVariables: RaidRoll_DB,RaidRoll_DBPC
 ## SavedVariablesPerCharacter: RR_Accept_All_Rolls,RR_Track_Unannounced_Rolls,RR_Roll_Tracking_Enabled,RR_AllowExtraRolls,RR_Show_Ranks,RR_RankPriority,RR_ExtraWidth,RR_ShowGroupNumber,RR_RollFrameHeight
 
