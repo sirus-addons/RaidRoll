@@ -9,7 +9,7 @@ function RaidRoll_LootPanel_Setup()
 	
 	Raid_Roll_PanelName_String:SetText("|cFFC41F3B" .. RAIDROLL_LOCALE["OPTIONSTITLE"] .. " (Loot Window)")
 	if (GetLocale() == "zhTW") then
-		Raid_Roll_PanelName_String:SetFont("Fonts\\FRIZQT__.TTF", 16)
+		Raid_Roll_PanelName_String:SetFont(STANDARD_TEXT_FONT, 16)
 	end
 	if (GetLocale() == "zhCN") then
 		Raid_Roll_PanelName_String:SetFont("Fonts\\ZYKai_T.TTF", 20)
@@ -22,7 +22,7 @@ function RaidRoll_LootPanel_Setup()
 	
 	Raid_Roll_SetMsg1_String:SetText("|cFF69CCF0" .. RAIDROLL_LOCALE["Set_Msg1"])
 	if (GetLocale() ~= "zhTW") then
-		Raid_Roll_SetMsg1_String:SetFont("Fonts\\FRIZQT__.TTF", 14)
+		Raid_Roll_SetMsg1_String:SetFont(STANDARD_TEXT_FONT, 14)
 	end
 	if (GetLocale() == "zhCN") then
 		Raid_Roll_SetMsg1_String:SetFont("Fonts\\ZYKai_T.TTF", 15)
@@ -52,7 +52,7 @@ function RaidRoll_LootPanel_Setup()
 	
 	Raid_Roll_SetMsg1_EditBox = CreateFrame("EditBox", "Raid_Roll_SetMsg1_EditBox", RaidRoll_LootPanel)
 	if (GetLocale() ~= "zhTW") then
-		Raid_Roll_SetMsg1_EditBox:SetFont("Fonts\\FRIZQT__.TTF", 14)
+		Raid_Roll_SetMsg1_EditBox:SetFont(STANDARD_TEXT_FONT, 14)
 	end
 	if (GetLocale() == "zhCN") then
 		Raid_Roll_SetMsg1_EditBox:SetFont("Fonts\\ZYKai_T.TTF", 15)
@@ -77,7 +77,7 @@ function RaidRoll_LootPanel_Setup()
 	
 	Raid_Roll_SetMsg2_String:SetText("|cFF69CCF0" .. RAIDROLL_LOCALE["Set_Msg2"])
 	if (GetLocale() ~= "zhTW") then
-		Raid_Roll_SetMsg2_String:SetFont("Fonts\\FRIZQT__.TTF", 14)
+		Raid_Roll_SetMsg2_String:SetFont(STANDARD_TEXT_FONT, 14)
 	end
 	if (GetLocale() == "zhCN") then
 		Raid_Roll_SetMsg2_String:SetFont("Fonts\\ZYKai_T.TTF", 15)
@@ -107,7 +107,7 @@ function RaidRoll_LootPanel_Setup()
 	
 	Raid_Roll_SetMsg2_EditBox = CreateFrame("EditBox", "Raid_Roll_SetMsg2_EditBox", RaidRoll_LootPanel)
 	if (GetLocale() ~= "zhTW") then
-		Raid_Roll_SetMsg2_EditBox:SetFont("Fonts\\FRIZQT__.TTF", 14)
+		Raid_Roll_SetMsg2_EditBox:SetFont(STANDARD_TEXT_FONT, 14)
 	end
 	if (GetLocale() == "zhCN") then
 		Raid_Roll_SetMsg2_EditBox:SetFont("Fonts\\ZYKai_T.TTF", 15)
@@ -132,7 +132,7 @@ function RaidRoll_LootPanel_Setup()
 	
 	Raid_Roll_SetMsg3_String:SetText("|cFF69CCF0" .. RAIDROLL_LOCALE["Set_Msg3"])
 	if (GetLocale() ~= "zhTW") then
-		Raid_Roll_SetMsg3_String:SetFont("Fonts\\FRIZQT__.TTF", 14)
+		Raid_Roll_SetMsg3_String:SetFont(STANDARD_TEXT_FONT, 14)
 	end
 	if (GetLocale() == "zhCN") then
 		Raid_Roll_SetMsg3_String:SetFont("Fonts\\ZYKai_T.TTF", 15)
@@ -162,7 +162,7 @@ function RaidRoll_LootPanel_Setup()
 	
 	Raid_Roll_SetMsg3_EditBox = CreateFrame("EditBox", "Raid_Roll_SetMsg3_EditBox", RaidRoll_LootPanel)
 	if (GetLocale() ~= "zhTW") then
-		Raid_Roll_SetMsg3_EditBox:SetFont("Fonts\\FRIZQT__.TTF", 14)
+		Raid_Roll_SetMsg3_EditBox:SetFont(STANDARD_TEXT_FONT, 14)
 	end
 	if (GetLocale() == "zhCN") then
 		Raid_Roll_SetMsg3_EditBox:SetFont("Fonts\\ZYKai_T.TTF", 15)
@@ -187,7 +187,7 @@ function RaidRoll_LootPanel_Setup()
 	
 	Raid_Roll_PanelName_String:SetText("|cFFFFFFFF" .. RAIDROLL_LOCALE["Use_Item_Brackets"])
 	if (GetLocale() ~= "zhTW") then
-		Raid_Roll_PanelName_String:SetFont("Fonts\\FRIZQT__.TTF", 12)
+		Raid_Roll_PanelName_String:SetFont(STANDARD_TEXT_FONT, 12)
 	end
 	if (GetLocale() == "zhCN") then
 		Raid_Roll_PanelName_String:SetFont("Fonts\\ZYKai_T.TTF", 15)
@@ -200,7 +200,7 @@ function RaidRoll_LootPanel_Setup()
 	
 	Raid_Roll_PanelName_String:SetText("|cFF2459FF" .. RAIDROLL_LOCALE["General_Settings"])
 	if (GetLocale() ~= "zhTW") then
-		Raid_Roll_PanelName_String:SetFont("Fonts\\FRIZQT__.TTF", 16)
+		Raid_Roll_PanelName_String:SetFont(STANDARD_TEXT_FONT, 16)
 	end
 	if (GetLocale() == "zhCN") then
 		Raid_Roll_PanelName_String:SetFont("Fonts\\ZYKai_T.TTF", 15)
@@ -213,7 +213,7 @@ function RaidRoll_LootPanel_Setup()
 	RR_AutoOpenLootWindow:SetPoint("TopLeft", RaidRoll_LootPanel, "TopLeft",  30, -250)
 	_G["RR_AutoOpenLootWindow" .. "Text"]:SetText("|cFFFFFFFF" .. RAIDROLL_LOCALE["Automatically_open_window_when_new_loot_is_found"])
 	if (GetLocale() ~= "zhTW") then
-		_G["RR_AutoOpenLootWindow" .. "Text"]:SetFont("Fonts\\FRIZQT__.TTF", 12)
+		_G["RR_AutoOpenLootWindow" .. "Text"]:SetFont(STANDARD_TEXT_FONT, 12)
 	end
 	if (GetLocale() == "zhCN") then
 		_G["RR_AutoOpenLootWindow" .. "Text"]:SetFont("Fonts\\ZYKai_T.TTF", 15)
@@ -227,7 +227,7 @@ function RaidRoll_LootPanel_Setup()
 	RR_ReceiveGuildMessages:SetPoint("TopLeft", RaidRoll_LootPanel, "TopLeft",  30, -270)
 	_G["RR_ReceiveGuildMessages" .. "Text"]:SetText("|cFFFFFFFF" .. RAIDROLL_LOCALE["Receive_loot_messages_from_guild"])
 	if (GetLocale() ~= "zhTW") then
-		_G["RR_ReceiveGuildMessages" .. "Text"]:SetFont("Fonts\\FRIZQT__.TTF", 12)
+		_G["RR_ReceiveGuildMessages" .. "Text"]:SetFont(STANDARD_TEXT_FONT, 12)
 	end
 	if (GetLocale() == "zhCN") then
 		_G["RR_ReceiveGuildMessages" .. "Text"]:SetFont("Fonts\\ZYKai_T.TTF", 15)
@@ -241,7 +241,7 @@ function RaidRoll_LootPanel_Setup()
 	RR_Enable3Messages:SetPoint("TopLeft", RaidRoll_LootPanel, "TopLeft",  30, -290)
 	_G["RR_Enable3Messages" .. "Text"]:SetText("|cFFFFFFFF" .. RAIDROLL_LOCALE["RR_Enable3Messages"])
 	if (GetLocale() ~= "zhTW") then
-		_G["RR_Enable3Messages" .. "Text"]:SetFont("Fonts\\FRIZQT__.TTF", 12)
+		_G["RR_Enable3Messages" .. "Text"]:SetFont(STANDARD_TEXT_FONT, 12)
 	end
 	if (GetLocale() == "zhCN") then
 		_G["RR_Enable3Messages" .. "Text"]:SetFont("Fonts\\ZYKai_T.TTF", 15)
@@ -255,7 +255,7 @@ function RaidRoll_LootPanel_Setup()
 	RR_Frame_WotLK_Dung_Only:SetPoint("TopLeft", RaidRoll_LootPanel, "TopLeft",  30, -310)
 	_G["RR_Frame_WotLK_Dung_Only" .. "Text"]:SetText("|cFFFFFFFF" .. RAIDROLL_LOCALE["RR_WotLK_Dung_Only"])
 	if (GetLocale() ~= "zhTW") then
-		_G["RR_Frame_WotLK_Dung_Only" .. "Text"]:SetFont("Fonts\\FRIZQT__.TTF", 12)
+		_G["RR_Frame_WotLK_Dung_Only" .. "Text"]:SetFont(STANDARD_TEXT_FONT, 12)
 	end
 	if (GetLocale() == "zhCN") then
 		_G["RR_Frame_WotLK_Dung_Only" .. "Text"]:SetFont("Fonts\\ZYKai_T.TTF", 15)
@@ -271,7 +271,7 @@ function RaidRoll_LootPanel_Setup()
 	Raid_Roll_PanelName_String:SetJustifyH("LEFT")
 	
 	Raid_Roll_PanelName_String:SetText("|cFF2459FF" .. RAIDROLL_LOCALE["General_Settings"])
-	Raid_Roll_PanelName_String:SetFont("Fonts\\FRIZQT__.TTF", 16)
+	Raid_Roll_PanelName_String:SetFont(STANDARD_TEXT_FONT, 16)
 	
 	-- [ ] Catch Unannounced Rolls
   	RR_RollCheckBox_Unannounced_panel = CreateFrame("CheckButton", "RR_RollCheckBox_Unannounced_panel", RaidRoll_LootPanel, "UICheckButtonTemplate")
@@ -279,334 +279,90 @@ function RaidRoll_LootPanel_Setup()
 	RR_RollCheckBox_Unannounced_panel:SetHeight(20)
 	RR_RollCheckBox_Unannounced_panel:SetPoint("TopLeft", RaidRoll_LootPanel, "TopLeft",  30, -60)
 	_G["RR_RollCheckBox_Unannounced_panel".."Text"]:SetText("|cFFFFFFFF" .. RAIDROLL_LOCALE["Catch_Unannounced_Rolls"])
-	_G["RR_RollCheckBox_Unannounced_panel".."Text"]:SetFont("Fonts\\FRIZQT__.TTF", 12)
+	_G["RR_RollCheckBox_Unannounced_panel".."Text"]:SetFont(STANDARD_TEXT_FONT, 12)
 	RR_RollCheckBox_Unannounced_panel:SetScript("OnClick",RaidRoll_CheckButton_Update_Panel)
     --]]
 end
 
---[[
-/run SendAddonMessage( "RRL", "Alpha\ax\aTest\aTestMob\ax\a\124cff1eff00\124Hitem:1210:0:0:0:0:0:0:0:0\124h[Shadowgem]\124h\124r\a4\aInterface\\Icons\\INV_Misc_Gem_Amethyst_01\aShadowgem\a20" ,"GUILD" )
+local waiting = {}
 
-SendAddonMessage( "RRL	Alpha\ax\aTest\aTestMob\ax\a\124cff1eff00\124Hitem:1210:0:0:0:0:0:0:0:0\124h[Shadowgem]\124h\124r\a4\aInterface\\Icons\\INV_Misc_Gem_Amethyst_01\aShadowgem\a20" ,"GUILD" )
+local function ReadLoot(packet, channel, link, quality, icon, attempt)
+	local options = RaidRoll_DBPC[UnitName("player")]
+	if not options or not RaidRoll_DB.Loot or not RaidRoll_Loot_Slider then return end
+	if channel == "GUILD" then
+		if not options.RR_ReceiveGuildMessages then return end
+	elseif channel ~= "RAID" and channel ~= "PARTY" and channel ~= "INSTANCE_CHAT" and channel ~= "LOCAL" then
+		return
+	end
 
-RR_AddonMessageReceived("RRL \tAlpha\ax\aTest\aTestMob\ax\a\124cff1eff00\124Hitem:1210:0:0:0:0:0:0:0:0\124h[Shadowgem]\124h\124r\a4\aInterface\\Icons\\INV_Misc_Gem_Amethyst_01\aShadowgem\a20" ,"RAID")
---]]
+	local fields = {strsplit("\a", packet)}
+	local name, mob, id, label, level, item
+	if fields[1] == "Beta_2" then
+		name, mob, id, label, level, item = fields[2], fields[3], tonumber(fields[4]), fields[5], fields[6], fields[7]
+	elseif fields[1] == "Alpha" then
+		name, mob, label, level = fields[3], fields[4], fields[9], fields[10]
+		item = fields[6] and fields[6]:match("item:[^|]+")
+		id = item and tonumber(item:match("item:(%d+)"))
+		quality = tonumber(fields[7])
+	else
+		return
+	end
+	if not id or id < 1 or id ~= math.floor(id) or not name or not mob or not label then return end
+	if item and (not item:match("^item:%d+[%d:%-]*$") or tonumber(item:match("^item:(%d+)")) ~= id) then item = nil end
+	local _, resolved, rarity, itemLevel, _, _, _, _, _, texture = GetItemInfo(item or id)
+	link = link or resolved
+	if not link or not (rarity or quality) then
+		if attempt < 8 and not waiting[packet] then
+			local pending = {}
+			waiting[packet] = pending
+			C_Timer.After(0.5, function()
+				if waiting[packet] ~= pending then return end
+				waiting[packet] = nil
+				ReadLoot(packet, channel, link, quality, icon, attempt + 1)
+			end)
+		end
+		return
+	end
+	waiting[packet] = nil
+	if not RR_TrackItem(id, rarity or quality) then return end
 
-function RR_DC()
-	SendAddonMessage("RRL", "Alpha\ax\aTe1234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890st\aTestMob\ax\a\124cff1eff00\124Hitem:1210:0:0:0:0:0:0:0:0\124h[Shadowgem]\124h\124r\a4\aInterface\\Icons\\INV_Misc_Gem_Amethyst_01\aShadowgem\a20", "GUILD")
+	local loot = RaidRoll_DB.Loot
+	local total = loot["TOTAL WINDOWS"]
+	local window = loot[total]
+	local now = GetTime()
+	local fresh = total == 0 or not window or not RR_LastLootMessageTime or now - RR_LastLootMessageTime > 30
+	if not fresh and mob ~= UNKNOWN and window["MOB NAME"] ~= UNKNOWN and window["MOB NAME"] ~= mob then fresh = true end
+	if fresh then
+		window = {["LOOTER NAME"] = name, ["MOB NAME"] = mob, ["TOTAL ITEMS"] = 0}
+		total = total + 1
+		loot["TOTAL WINDOWS"], loot[total] = total, window
+		if loot["CURRENT WINDOW"] == total - 1 then
+			loot["CURRENT WINDOW"] = total
+			RaidRoll_Loot_Slider:SetValue(1)
+		end
+		RR_LastLootMessageTime = now
+		if options.RR_AutoOpenLootWindow then RR_LOOT_FRAME:Show() end
+	end
+	local index = window["TOTAL ITEMS"] or 0
+	for i = 1, index do
+		local previous = window["ITEM_" .. i]
+		if previous and previous.LOOTNAME == label and previous.ITEMLINK
+			and tonumber(previous.ITEMLINK:match("item:(%d+)")) == id then return end
+	end
+	index = index + 1
+	if window["MOB NAME"] == UNKNOWN then window["MOB NAME"] = mob end
+	window["TOTAL ITEMS"] = index
+	window["ITEM_" .. index] = {
+		LOOTNAME = label, ITEMLINK = link, ICON = icon or texture or "Interface\\Icons\\INV_Misc_QuestionMark",
+		WINNER = "-", RECEIVED = "-", ITEMLEVEL = tonumber(itemLevel) or tonumber(level) or 0
+	}
+	RR_Loot_SortByItemLevel()
+	if loot["CURRENT WINDOW"] == total then RaidRoll_Loot_Slider:SetMinMaxValues(1, math.max(1, index - 3)) end
+	RR_Loot_Display_Refresh()
 end
 
-function RR_AddonMessageReceived(String, Channel)
-
-    local Version, mob_guid, player_name, mob_name, LootNumber, ItemLink, rarity, lootIcon, lootName, ItemLvl
-    local Seperator, TotalWindows, CurrentWindow, AcceptItem, DontAcceptItem, ItemId, _
-
-    -- Ignore the message if it comes from guild and you have that option turned off
-	if Channel == "RAID"  or Channel == "PARTY"  or (Channel == "GUILD" and RaidRoll_DBPC[UnitName("player")]["RR_ReceiveGuildMessages"] == true) then
-		
-		if String ~= nil then
-				Seperator = "\a" -- "\226\149\145"
-				Version, _ = strsplit(Seperator, String, 2)
-			
-			if  Version == nil then
-				if time() >= RR_LastItemDataReSent + 5 then
-					SendAddonMessage("RRL", "Request", "RAID")
-				end
-			end
-			
-			-- Alpha Version Handler
-			if Version == "Alpha" then
-				
-				Version, mob_guid, player_name, mob_name, LootNumber, ItemLink, rarity, lootIcon, lootName, ItemLvl, _ = strsplit(Seperator, String, 11)
-				
-				rarity = tonumber(rarity)
-				
-				if RaidRoll_DB["debug"] == true then
-					RR_Test("-----Item Received Breakdown-----")
-					RR_Test(String)
-					RR_Test(Version)
-					RR_Test(mob_guid)
-					RR_Test(player_name)
-					RR_Test(mob_name)
-					RR_Test(LootNumber)
-					RR_Test(ItemLink)
-					RR_Test(rarity)
-					RR_Test(lootIcon)
-					RR_Test(lootName)
-					RR_Test(strlen(String))
-					RR_Test(Channel)
-				end
-				
-				RR_DuplicateItemFound = false
-				
-				TotalWindows = RaidRoll_DB["Loot"]["TOTAL WINDOWS"] 
-				CurrentWindow = RaidRoll_DB["Loot"]["CURRENT WINDOW"] 
-				
-				if RaidRoll_DB["Loot"][TotalWindows]["TOTAL ITEMS"] ~= nil then
-					for i = 1, RaidRoll_DB["Loot"][TotalWindows]["TOTAL ITEMS"] do
-						if RaidRoll_DB["Loot"][TotalWindows]["ITEM_" .. i]["LOOTNAME"] == lootName then
-							RR_DuplicateItemFound = true
-						end
-					end
-				end
-				
-				if RR_LastLootMessageTime == nil then RR_LastLootMessageTime = 0 end
-				
-				if RaidRoll_DB["debug"] == true then 
-					RR_Test("---Addon Message Times---")
-					RR_Test(RR_LastLootMessageTime)
-					RR_Test(GetTime())		
-					RR_Test(GetTime() - RR_LastLootMessageTime)
-				end
-				
-				-- If the time record is empty or if the message is received in more than 30 seconds of the last one then create a new window
-				if RR_DuplicateItemFound == false then
-					if GetTime() > (RR_LastLootMessageTime + 30) then
-					-- Auto Open the window
-						if RaidRoll_DBPC[UnitName("player")]["RR_AutoOpenLootWindow"] == true then RR_LOOT_FRAME:Show() end
-						RaidRoll_Loot_Slider:SetValue(1)
-						RR_LastLootMessageTime = GetTime()
-						RaidRoll_DB["Loot"]["TOTAL WINDOWS"] = RaidRoll_DB["Loot"]["TOTAL WINDOWS"] + 1
-						if RaidRoll_DB["Loot"]["CURRENT WINDOW"] == RaidRoll_DB["Loot"]["TOTAL WINDOWS"] - 1 then
-							RaidRoll_DB["Loot"]["CURRENT WINDOW"] = RaidRoll_DB["Loot"]["TOTAL WINDOWS"]
-						end
-					end
-				end
-				
-				TotalWindows = RaidRoll_DB["Loot"]["TOTAL WINDOWS"] 
-				CurrentWindow = RaidRoll_DB["Loot"]["CURRENT WINDOW"] 
-				
-				if RaidRoll_DB["Loot"][TotalWindows] == nil then
-					RaidRoll_DB["Loot"][TotalWindows] = {}
-				end
-				
-				local _, _, _, _, ItemId = string.find(ItemLink, "|?c?f?f?(%x*)|?H?([^:]*):?(%d+):?(%d*):?(%d*):?(%d*):?(%d*):?(%d*):?(%-?%d*):?(%-?%d*):?(%d*)|?h?%[?([^%[%]]*)%]?|?h?|?r?")
-				
-				ItemId = tonumber(ItemId)
-				
-				if ItemLvl == nil then
-					ItemLvl = GetItemInfo(ItemId)
-				else
-					if tonumber(ItemLvl) == nil then
-						ItemLvl = GetItemInfo(ItemId)
-					end
-				end
-				
-				if ItemLvl == nil then
-					ItemLvl = 0
-				end
-				
-				ItemLvl = tonumber(ItemLvl)
-				
-				AcceptItem = false
-			-- Special rare items that should be included
-				if 	ItemId == 	46110 	or		-- Alchemist's Cache
-					ItemId == 	47556	or		-- Crusader Orb
-					ItemId == 	45087	or		-- Runed Orb
-					ItemId == 	49908	then	-- Primordial Saronite
-					AcceptItem = true
-					if RaidRoll_DB["debug"] == true then RR_Test("[Rarity] This is an acceptable Item - " .. lootName) end
-				else
-					if RaidRoll_DB["debug"] == true then RR_Test("[Rarity] This is >NOT< an acceptable Item - " .. lootName) end
-				end
-				
-				DontAcceptItem = false
-			-- Special epic items that should not be included
-				if 	ItemId == 	34057 	or		-- Abyss Crystal
-				
-					ItemId == 	36931	or		-- Ametrine
-					ItemId == 	36919	or		-- Cardinal Ruby
-					ItemId == 	36928	or		-- Dreadstone
-					ItemId == 	36934	or		-- Eye of Zul
-					ItemId == 	36922	or		-- King's Amber
-					ItemId == 	36925	or		-- Majestic Zircon
-					
-					ItemId == 	47241	or		-- Emblem of Triumph
-					ItemId == 	49426	then	-- Emblem of Frost
-						DontAcceptItem = true
-						if RaidRoll_DB["debug"] == true then RR_Test("[Epic Items] This is >NOT< an acceptable Item - " .. lootName) end
-				else
-					if RaidRoll_DB["debug"] == true then RR_Test("[Epic Items] This is an acceptable Item - " .. lootName) end
-				end
-				
-				if rarity == nil then rarity = 0 end
-				if AcceptItem == nil then AcceptItem = false end
-				
-				if rarity > 3 or RaidRoll_DB["debug"] == true or AcceptItem == true then
-					if DontAcceptItem == false then
-						if RR_DuplicateItemFound == false then
-							-- If the message is received in less than 60 seconds of the last one then scan the list for the item and add it to the list if its not already there
-							RaidRoll_DB["Loot"][TotalWindows]["LOOTER NAME"]  	= player_name
-							RaidRoll_DB["Loot"][TotalWindows]["MOB NAME"] 		= mob_name
-							if RaidRoll_DB["Loot"][TotalWindows]["TOTAL ITEMS"] == nil then RaidRoll_DB["Loot"][TotalWindows]["TOTAL ITEMS"] = 0 end
-							RaidRoll_DB["Loot"][TotalWindows]["TOTAL ITEMS"]  	= RaidRoll_DB["Loot"][TotalWindows]["TOTAL ITEMS"] + 1
-							
-							LootNumber = RaidRoll_DB["Loot"][TotalWindows]["TOTAL ITEMS"]
-							
-							if RaidRoll_DB["Loot"][TotalWindows]["ITEM_" .. LootNumber] == nil then
-								RaidRoll_DB["Loot"][TotalWindows]["ITEM_" .. LootNumber] = {}
-							end
-							
-							RaidRoll_DB["Loot"][TotalWindows]["ITEM_" .. LootNumber]["LOOTNAME"]	= lootName
-							RaidRoll_DB["Loot"][TotalWindows]["ITEM_" .. LootNumber]["ITEMLINK"] 	= ItemLink
-							RaidRoll_DB["Loot"][TotalWindows]["ITEM_" .. LootNumber]["ICON"]		= lootIcon
-							RaidRoll_DB["Loot"][TotalWindows]["ITEM_" .. LootNumber]["WINNER"]		= "-"
-							RaidRoll_DB["Loot"][TotalWindows]["ITEM_" .. LootNumber]["RECEIVED"]	= "-"
-							RaidRoll_DB["Loot"][TotalWindows]["ITEM_" .. LootNumber]["ITEMLEVEL"]	= ItemLvl
-							
-							RR_Loot_SortByItemLevel()
-						end
-					end
-				end
-			end
-			
-			-- Beta Version Handler
-			if Version == "Beta_2" then
-				
-				Version, player_name, mob_name, ItemId, lootName, ItemLvl, _ = strsplit(Seperator, String, 7)
-				
-				if RaidRoll_DB["debug"] == true then
-					RR_Test("-----Item Received Breakdown-----")
-					RR_Test(String)
-					RR_Test(Version)
-					RR_Test(player_name)
-					RR_Test(mob_name)
-					RR_Test(ItemId)
-					RR_Test(lootName)
-					RR_Test(strlen(String))
-					RR_Test(Channel)
-				end
-				
-				RR_DuplicateItemFound = false
-				
-				TotalWindows = RaidRoll_DB["Loot"]["TOTAL WINDOWS"] 
-				CurrentWindow = RaidRoll_DB["Loot"]["CURRENT WINDOW"] 
-				
-				if RaidRoll_DB["Loot"][TotalWindows]["TOTAL ITEMS"] ~= nil then
-					for i = 1, RaidRoll_DB["Loot"][TotalWindows]["TOTAL ITEMS"] do
-						if RaidRoll_DB["Loot"][TotalWindows]["ITEM_" .. i]["LOOTNAME"] == lootName then
-							RR_DuplicateItemFound = true
-						end
-					end
-				end
-				
-				if RR_LastLootMessageTime == nil then RR_LastLootMessageTime = 0 end
-				
-				if RaidRoll_DB["debug"] == true then 
-					RR_Test("---Addon Message Times---")
-					RR_Test(RR_LastLootMessageTime)
-					RR_Test(GetTime())		
-					RR_Test(GetTime() - RR_LastLootMessageTime)
-				end
-				
-				-- If the time record is empty or if the message is received in more than 30 seconds of the last one then create a new window
-				if RR_DuplicateItemFound == false then
-					if GetTime() > (RR_LastLootMessageTime + 30) then
-					-- Auto Open the window
-						if RaidRoll_DBPC[UnitName("player")]["RR_AutoOpenLootWindow"] == true then RR_LOOT_FRAME:Show() end
-						RaidRoll_Loot_Slider:SetValue(1)
-						RR_LastLootMessageTime = GetTime()
-						RaidRoll_DB["Loot"]["TOTAL WINDOWS"] = RaidRoll_DB["Loot"]["TOTAL WINDOWS"] + 1
-						if RaidRoll_DB["Loot"]["CURRENT WINDOW"] == RaidRoll_DB["Loot"]["TOTAL WINDOWS"] - 1 then
-							RaidRoll_DB["Loot"]["CURRENT WINDOW"] = RaidRoll_DB["Loot"]["TOTAL WINDOWS"]
-						end
-					end
-				end
-				
-				TotalWindows = RaidRoll_DB["Loot"]["TOTAL WINDOWS"] 
-				CurrentWindow = RaidRoll_DB["Loot"]["CURRENT WINDOW"] 
-				
-				if RaidRoll_DB["Loot"][TotalWindows] == nil then
-					RaidRoll_DB["Loot"][TotalWindows] = {}
-				end
-				
-				--local _, _, _, _, ItemId = string.find(ItemLink, "|?c?f?f?(%x*)|?H?([^:]*):?(%d+):?(%d*):?(%d*):?(%d*):?(%d*):?(%d*):?(%-?%d*):?(%-?%d*):?(%d*)|?h?%[?([^%[%]]*)%]?|?h?|?r?")
-				
-				if ItemId == nil then
-					ItemId = 0
-				else
-					ItemId = tonumber(ItemId)
-				end
-				
-				_, ItemLink, rarity, ItemLvl, _, _, _, _, _, lootIcon = GetItemInfo(ItemId) 
-				
-				rarity = tonumber(rarity)
-				
-				if ItemLvl == nil then
-					ItemLvl = 0
-				end
-				
-				ItemLvl = tonumber(ItemLvl)
-				
-				AcceptItem = false
-			-- Special rare items that should be included
-				if 	ItemId == 	46110 	or		-- Alchemist's Cache
-					ItemId == 	47556	or		-- Crusader Orb
-					ItemId == 	45087	or		-- Runed Orb
-					ItemId == 	49908	then	-- Primordial Saronite
-						AcceptItem = true
-						if RaidRoll_DB["debug"] == true then RR_Test("[Rarity] This is an acceptable Item - " .. lootName) end
-				else
-					if RaidRoll_DB["debug"] == true then RR_Test("[Rarity] This is >NOT< an acceptable Item - " .. lootName) end
-				end
-				
-				DontAcceptItem = false
-			-- Special epic items that should not be included
-				if 	ItemId == 	34057 	or		-- Abyss Crystal
-				
-					ItemId == 	36931	or		-- Ametrine
-					ItemId == 	36919	or		-- Cardinal Ruby
-					ItemId == 	36928	or		-- Dreadstone
-					ItemId == 	36934	or		-- Eye of Zul
-					ItemId == 	36922	or		-- King's Amber
-					ItemId == 	36925	or		-- Majestic Zircon
-					
-					ItemId == 	47241	or		-- Emblem of Triumph
-					ItemId == 	49426	then	-- Emblem of Frost
-						DontAcceptItem = true
-						if RaidRoll_DB["debug"] == true then RR_Test("[Epic Items] This is >NOT< an acceptable Item - " .. lootName) end
-				else
-					if RaidRoll_DB["debug"] == true then RR_Test("[Epic Items] This is an acceptable Item - " .. lootName) end
-				end
-				
-				if rarity == nil then rarity = 0 end
-				if AcceptItem == nil then AcceptItem = false end
-				
-				if rarity > 3 or RaidRoll_DB["debug"] == true or AcceptItem == true then
-					if DontAcceptItem == false then
-						if RR_DuplicateItemFound == false then
-							-- If the message is received in less than 60 seconds of the last one then scan the list for the item and add it to the list if its not already there
-							RaidRoll_DB["Loot"][TotalWindows]["LOOTER NAME"]  	= player_name
-							RaidRoll_DB["Loot"][TotalWindows]["MOB NAME"] 		= mob_name
-							if RaidRoll_DB["Loot"][TotalWindows]["TOTAL ITEMS"] == nil then RaidRoll_DB["Loot"][TotalWindows]["TOTAL ITEMS"] = 0 end
-							RaidRoll_DB["Loot"][TotalWindows]["TOTAL ITEMS"]  	= RaidRoll_DB["Loot"][TotalWindows]["TOTAL ITEMS"] + 1
-							
-							LootNumber = RaidRoll_DB["Loot"][TotalWindows]["TOTAL ITEMS"]
-							
-							if RaidRoll_DB["Loot"][TotalWindows]["ITEM_" .. LootNumber] == nil then
-								RaidRoll_DB["Loot"][TotalWindows]["ITEM_" .. LootNumber] = {}
-							end
-							
-							RaidRoll_DB["Loot"][TotalWindows]["ITEM_" .. LootNumber]["LOOTNAME"]	= lootName
-							RaidRoll_DB["Loot"][TotalWindows]["ITEM_" .. LootNumber]["ITEMLINK"] 	= ItemLink
-							RaidRoll_DB["Loot"][TotalWindows]["ITEM_" .. LootNumber]["ICON"]		= lootIcon
-							RaidRoll_DB["Loot"][TotalWindows]["ITEM_" .. LootNumber]["WINNER"]		= "-"
-							RaidRoll_DB["Loot"][TotalWindows]["ITEM_" .. LootNumber]["RECEIVED"]	= "-"
-							RaidRoll_DB["Loot"][TotalWindows]["ITEM_" .. LootNumber]["ITEMLEVEL"]	= ItemLvl
-							
-							RR_Loot_SortByItemLevel()
-						end
-					end
-				end
-			end
-		else	
-			if time() >= RR_LastItemDataReSent + 5 then
-				SendAddonMessage("RRL", "Request", "RAID")
-			end
-		end
-	end
-	
-	RR_Loot_Display_Refresh()
+function RR_AddonMessageReceived(packet, channel, link, quality, icon)
+	if type(packet) == "string" then ReadLoot(packet, channel, link, quality, icon, 0) end
 end
 
 function RR_Loot_SortByItemLevel()
@@ -622,8 +378,8 @@ function RR_Loot_SortByItemLevel()
 			for j = 1, MaxItems do
 				for i = 1, MaxItems - 1 do
 					if RaidRoll_DB["debug"] == true then RR_Test("Current i = " .. i) end
-					itemLevel_First = RaidRoll_DB["Loot"][TotalWindows]["ITEM_" .. i]["ITEMLEVEL"]
-					itemLevel_Second = RaidRoll_DB["Loot"][TotalWindows]["ITEM_" .. i+1]["ITEMLEVEL"]
+				itemLevel_First = tonumber(RaidRoll_DB["Loot"][TotalWindows]["ITEM_" .. i]["ITEMLEVEL"])
+				itemLevel_Second = tonumber(RaidRoll_DB["Loot"][TotalWindows]["ITEM_" .. (i + 1)]["ITEMLEVEL"])
 					
 					
 					if itemLevel_First == nil then itemLevel_First = 0 end
@@ -780,10 +536,7 @@ end
 	RR_Loot_ButtonRequest:SetHeight(20)
 	RR_Loot_ButtonRequest:SetPoint("BottomLEFT", RR_LOOT_FRAME, "BottomLEFT", 5, 25)
 	RR_Loot_ButtonRequest:SetText("Request Item Data")
-	RR_Loot_ButtonRequest:SetScript("OnClick",	function() 
-													SendAddonMessage( "RRL", "Request" ,"GUILD" )
-													SendAddonMessage( "RRL", "Request" ,"RAID" )
-												end)
+	RR_Loot_ButtonRequest:SetScript("OnClick", RR_RequestLoot)
 	--]]
 	
 	RR_Loot_ButtonClear = CreateFrame("Button", "RR_Loot_ButtonClear", RR_LOOT_FRAME, "UIPanelButtonTemplate")
@@ -978,7 +731,7 @@ end
 	RR_Loot_CurrentVsMaxWindow:SetPoint("BottomRight", RR_LOOT_FRAME, "BottomRight", -20, 12)
 	RR_Loot_CurrentVsMaxWindow:SetJustifyH("Right")
 	RR_Loot_CurrentVsMaxWindow:SetWidth(60)
-	RR_Loot_CurrentVsMaxWindow:SetFont("Fonts\\FRIZQT__.TTF", 10)
+	RR_Loot_CurrentVsMaxWindow:SetFont(STANDARD_TEXT_FONT, 10)
 	RR_Loot_CurrentVsMaxWindow:SetText("0/0")
 	
 
@@ -986,6 +739,10 @@ end
 end
 
 function RR_ClearItems()
+	wipe(waiting)
+	RR_LastLootMessageTime = nil
+	RaidRoll_Loot_Slider:SetMinMaxValues(1, 1)
+	RaidRoll_Loot_Slider:SetValue(1)
 	RaidRoll_DB["Loot"] = {}
 	RaidRoll_DB["Loot"]["CURRENT WINDOW"] = 0
 	RaidRoll_DB["Loot"]["TOTAL WINDOWS"] = 0
@@ -1041,12 +798,7 @@ function RaidRoll_Loot_Slider_Window_Scroll(direction)
 		
 		RaidRoll_Loot_Slider:SetMinMaxValues(1, Loot_MaxNumber)
 		
-		RaidRoll_Loot_Slider:SetValue(RaidRoll_Loot_Slider:GetValue() - (direction * 1))
-		
-		if RaidRoll_Loot_Slider:GetValue() > Loot_MaxNumber then
-			RaidRoll_Loot_Slider:SetValue(Loot_MaxNumber)
-		end
-		
+		RaidRoll_Loot_Slider:SetValue(math.max(1, math.min(Loot_MaxNumber, RaidRoll_Loot_Slider:GetValue() - direction)))
 		--RR_ScrollOffset = RaidRoll_Loot_Slider:GetValue() - 1
 	 
 		RR_Loot_Display_Refresh()
@@ -1120,14 +872,12 @@ function RR_Loot_Display_Refresh()
 		--MOB_ID = RaidRoll_DB["Loot"][Current_Window]
 
 		for i = 1, 4 do
-			if i <= tonumber(RaidRoll_DB["Loot"][Current_Window]["TOTAL ITEMS"]) then
-			--Get the slider offset
-				local j = i + RaidRoll_Loot_Slider:GetValue() - 1
+			local j = i + RaidRoll_Loot_Slider:GetValue() - 1
+			if j <= tonumber(RaidRoll_DB["Loot"][Current_Window]["TOTAL ITEMS"]) then
 				
 				local MobName		= RaidRoll_DB["Loot"][Current_Window]["MOB NAME"]
 				local LooterName	= RaidRoll_DB["Loot"][Current_Window]["LOOTER NAME"]
 				
-				if RaidRoll_DB["Loot"][Current_Window]["ITEM_" .. j] == nil then RaidRoll_DB["Loot"][Current_Window]["ITEM_" .. j] = {} end
 				local ItemLink 	= RaidRoll_DB["Loot"][Current_Window]["ITEM_" .. j]["ITEMLINK"]
 				local ItemIcon 	= RaidRoll_DB["Loot"][Current_Window]["ITEM_" .. j]["ICON"]
 				local Winner 		= RaidRoll_DB["Loot"][Current_Window]["ITEM_" .. j]["WINNER"]
@@ -1150,8 +900,7 @@ function RR_Loot_Display_Refresh()
 				--_G["RR_Loot_Won_String"..i]:SetText("Won Item: " .. Winner)
 				--_G["RR_Loot_Received_String"..i]:SetText("Received: " .. Received)
 				
-				if GetNumRaidMembers() ~= 0 then -- we are in a raid
-					if IsRaidLeader() == nil and IsRaidOfficer() == nil then
+				if not RR_CanAnnounce() then
 						_G["RR_Loot_Announce_1_Button_"..i]:Hide()
 						_G["RR_Loot_Announce_2_Button_"..i]:Hide()
 						_G["RR_Loot_Announce_3_Button_"..i]:Hide()
@@ -1159,15 +908,13 @@ function RR_Loot_Display_Refresh()
 					else
 						_G["RR_Loot_Announce_1_Button_" .. i]:Show()
 						_G["RR_Loot_Announce_2_Button_" .. i]:Show()
-						if RaidRoll_DBPC[UnitName("player")]["RR_Enable3Messages"] == true then _G["RR_Loot_Announce_3_Button_" .. i]:Show() end
+					if RaidRoll_DBPC[UnitName("player")]["RR_Enable3Messages"] then
+						_G["RR_Loot_Announce_3_Button_" .. i]:Show()
+					else
+						_G["RR_Loot_Announce_3_Button_" .. i]:Hide()
+					end
 						_G["RR_Loot_RaidRollButton_" .. i]:Show()
 					end
-				else
-					_G["RR_Loot_Announce_1_Button_" .. i]:Show()
-					_G["RR_Loot_Announce_2_Button_" .. i]:Show()
-					if RaidRoll_DBPC[UnitName("player")]["RR_Enable3Messages"] == true then _G["RR_Loot_Announce_3_Button_" .. i]:Show() end
-					_G["RR_Loot_RaidRollButton_" .. i]:Show()
-				end
 				
 				RR_Loot_String_MobName:SetText(RAIDROLL_LOCALE["Mob"] .. " " .. MobName)
 				RR_Loot_String_LooterName:SetText(RAIDROLL_LOCALE["Looter_Name"] .. " " .. LooterName)
@@ -1199,22 +946,13 @@ end
 --		e.g. 1: [Sword of Awesomeness]				--
 --	--	--	--	--	--	--	--	--	--	--	--
 function RR_LinkLoot()
+	if not IsInGroup() then return RR_Test(RAIDROLL_LOCALE["Group_Required"]) end
 	if RaidRoll_DB["Loot"]["CURRENT WINDOW"] 	~= nil then
 		local Window = RaidRoll_DB["Loot"]["CURRENT WINDOW"]
 		local Max = RaidRoll_DB["Loot"][Window]["TOTAL ITEMS"]
 		local Name = RaidRoll_DB["Loot"][Window]["MOB NAME"]
 		
-		if GetNumRaidMembers() ~= 0 then -- we are in a raid
-		-- Setup announce types (raid chat)
-			rr_AnnounceType = "RAID"
-		else 
-		-- Setup announce types (Party and raid warning if in a party, say if alone)
-			if GetNumPartyMembers() > 0 then
-				rr_AnnounceType = "PARTY"
-			else
-				rr_AnnounceType = "SAY"
-			end
-		end
+		local rr_AnnounceType = RR_GroupChannel()
 		
 		if Name ~= nil then
 			SendChatMessage(RAIDROLL_LOCALE["Displaying_Loots_for"] ..Name, rr_AnnounceType)
@@ -1245,6 +983,7 @@ function RR_MouseOver(ID, TryOnItem, InsertItem)
 	if ID == "RR_LootIcon3" then i = 3 end
 	if ID == "RR_LootIcon4" then i = 4 end
 	
+	if not i then return end
 	local j = i + RaidRoll_Loot_Slider:GetValue() - 1
 
 	local Current_Window = RaidRoll_DB["Loot"]["CURRENT WINDOW"]
@@ -1356,6 +1095,7 @@ end
 --		SHOULD BE DISPLAYED.					--
 --	--	--	--	--	--	--	--	--	--	--	--
 function RR_LootButton(Whatbutton)
+	if not RR_CanAnnounce() then return end
 	local _, AnnounceType, ID, Button, ItemID, ItemID_2, ID_2, ItemLink
 	local Current_Window = RaidRoll_DB["Loot"]["CURRENT WINDOW"]
 
@@ -1456,24 +1196,7 @@ end
 --	--	--	--	--	--	--	--	--	--	--	--
 function RR_AnnounceMsg(ID, ItemLink)
 
-	if GetNumRaidMembers() ~= 0 then -- we are in a raid
-	-- Setup announce types (if raid leader its raid warning, otherwise its raid chat)
-		rr_AnnounceType1 = "RAID"
-		if IsRaidLeader() ~= nil or IsRaidOfficer() ~= nil then
-			rr_AnnounceType2 = "RAID_WARNING"
-		else
-			rr_AnnounceType2 = "RAID"
-		end
-	else 
-	-- Setup announce types (Party and raid warning if in a party, say if alone)
-		if GetNumPartyMembers() > 0 then
-			rr_AnnounceType1 = "PARTY"
-			rr_AnnounceType2 = "PARTY"
-		else
-			rr_AnnounceType1 = "SAY"
-			rr_AnnounceType2 = "SAY"
-		end
-	end
+	local rr_AnnounceType2 = RR_GroupChannel(true)
 	
 	local AnnounceMessage = _G["Raid_Roll_SetMsg"..ID.."_EditBox"]:GetText()
 	

@@ -9,6 +9,121 @@ end
 
 function RR_LootSettings_Setup() end
 
+local guildRoster = {}
+local guildName
+local nextRosterRequest = 0
+
+local function UnitFullNameForRoll(unit)
+	local name, realm = UnitName(unit)
+	if not name then return end
+	if realm and realm ~= "" then name = name .. "-" .. realm end
+	return Ambiguate(name, "none")
+end
+
+function RR_IsMasterLooter()
+	if not IsInGroup() then return false end
+	local method, partyID, raidID = GetLootMethod()
+	if method ~= "master" then return false end
+	return partyID == 0 or (raidID and raidID > 0 and UnitIsUnit("raid" .. raidID, "player"))
+end
+
+function RR_CanAnnounce()
+	if not IsInGroup() then return false end
+	return not IsInRaid() or UnitIsGroupLeader("player") or UnitIsGroupAssistant("player") or RR_IsMasterLooter()
+end
+
+function RR_GroupChannel(warning)
+	if IsInGroup(LE_PARTY_CATEGORY_INSTANCE) then return "INSTANCE_CHAT" end
+	if IsInRaid() then
+		if warning and (UnitIsGroupLeader("player") or UnitIsGroupAssistant("player")) then return "RAID_WARNING" end
+		return "RAID"
+	end
+	return IsInGroup() and "PARTY" or "SAY"
+end
+
+local function GroupRoster()
+	local names = {}
+	if IsInRaid() then
+		for i = 1, GetNumGroupMembers() do
+			local name = GetRaidRosterInfo(i)
+			if not name then return end
+			names[i] = Ambiguate(name, "none")
+		end
+	else
+		names[1] = UnitName("player")
+		for i = 1, GetNumSubgroupMembers() do
+			local name = UnitFullNameForRoll("party" .. i)
+			if not name then return end
+			names[i + 1] = name
+		end
+	end
+	return names
+end
+
+local function CurrentGroupMembers()
+	if not IsInGroup() then return end
+	local members = {}
+	for _, name in ipairs(GroupRoster() or {}) do
+		members[strlower(name)] = true
+	end
+	return members
+end
+
+local function SameRoster(names)
+	if not names or #names ~= #RR_Name_Array then return false end
+	for i, name in ipairs(names) do
+		if name ~= RR_Name_Array[i] then return false end
+	end
+	return true
+end
+
+local function RollClass(name)
+	if not name or name == "" then return "" end
+	if IsInRaid() then
+		for i = 1, GetNumGroupMembers() do
+			local member, _, _, _, _, class = GetRaidRosterInfo(i)
+			if member and Ambiguate(member, "none") == name then return class end
+		end
+	else
+		for i = 0, GetNumSubgroupMembers() do
+			local unit = i == 0 and "player" or "party" .. i
+			if UnitFullNameForRoll(unit) == name then return select(2, UnitClass(unit)) end
+		end
+	end
+	return ""
+end
+
+local function RefreshGuildRoster()
+	local current = IsInGuild() and GetGuildInfo("player")
+	if current ~= guildName then
+		wipe(guildRoster)
+		guildName = current
+	end
+	if not current then return end
+	local count = GetNumGuildMembers()
+	if not count or count < 1 then return end
+	local members = {}
+	for i = 1, count do
+		local name, rank, index, _, _, _, _, note = GetGuildRosterInfo(i)
+		if not name then return end
+		members[strlower(Ambiguate(name, "none"))] = {rank = rank or "", index = index or 10, note = note}
+	end
+	guildRoster = members
+end
+
+function RR_GuildMember(name)
+	if not name or name == "" or not IsInGuild() then return end
+	if GetGuildInfo("player") ~= guildName then RefreshGuildRoster() end
+	return guildRoster[strlower(Ambiguate(name, "none"))]
+end
+
+function RR_RequestGuildRoster()
+	if IsInGuild() and GetTime() >= nextRosterRequest then
+		nextRosterRequest = GetTime() + 5
+		GuildRoster()
+	end
+end
+
 RaidRollHasLoaded = true
 
 RR_ListOfIcons = {}
@@ -16,329 +131,128 @@ RR_NumberOfIcons = 5
 
 RR_ListOfIcons = { "", "! ", "(N)", "(G)", "(NG)" }
 
-function RR_LootWindowEvent(self, event, ...)
-	local arg1, arg2, arg3, arg4, arg5, arg6 = ...
+RR_LootEpoch = 0
 
-	if event == "CHAT_MSG_ADDON" then
-		if arg1 == "RRL" then
-			if RaidRoll_DB["debug"] == true then 
-				RR_Test("---Addon messages---")
-				RR_Test(event)
-				RR_Test(arg1)
-				RR_Test(arg2)
-				RR_Test(arg3)
-				RR_Test(arg4)
-				RR_Test(arg5)
-				RR_Test(arg6)
-			end
-			
-		-- change this to send it after 5 seconds
-			if arg2 == "Request" then
-				
-			-- only send info if its more than 5 seconds since the last request
-				if time() >= RR_LastItemDataReSent + 5 then 
-					RR_LastItemDataReSent = time()
-					RR_SendRequestFrame:SetScript("OnUpdate",	function() 
-																	if time() >= RR_LastItemDataReSent + 5 then
-																		RR_SendItemInfo()
-																		RR_SendRequestFrame:SetScript("OnUpdate",	function() end)
-																	end
-																end)
-				end
-			else
-				if RaidRoll_LootTrackerLoaded == true then
-					RR_AddonMessageReceived(arg2, arg3)
-				end
-			end
-		end
+local allowedItems = {[46110] = true, [47556] = true, [45087] = true, [49908] = true}
+local excludedItems = {
+	[34057] = true, [36931] = true, [36919] = true, [36928] = true, [36934] = true,
+	[36922] = true, [36925] = true, [47241] = true, [49426] = true
+}
+local wrathRaids = {
+	[249] = true, [533] = true, [603] = true, [615] = true, [616] = true, [624] = true,
+	[631] = true, [649] = true, [724] = true
+}
+local wrathNames = {
+	["Trial of the Crusader"] = true, ["Icecrown Citadel"] = true, ["Naxxramas"] = true,
+	["Onyxia's Lair"] = true, ["The Eye of Eternity"] = true, ["The Obsidian Sanctum"] = true,
+	["Ulduar"] = true, ["Vault of Archavon"] = true, ["The Ruby Sanctum"] = true,
+	["Испытание крестоносца"] = true, ["Цитадель Ледяной Короны"] = true, ["Наксрамас"] = true,
+	["Логово Ониксии"] = true, ["Око Вечности"] = true, ["Обсидиановое святилище"] = true,
+	["Ульдуар"] = true, ["Склеп Аркавона"] = true, ["Рубиновое святилище"] = true
+}
+local lootOpen, lootName, lootTarget
+
+function RR_ItemKey(link)
+	local key = link and link:match("item:[^|]+")
+	return key and key:gsub("^(item:[^:]*:[^:]*:[^:]*:[^:]*:[^:]*:[^:]*:[^:]*:[^:]*:)[^:]*", "%1")
+end
+
+function RR_LootSource(slot)
+	if GetLootSourceInfo then
+		local source = {GetLootSourceInfo(slot)}
+		if #source > 0 then return table.concat(source, ":") end
 	end
+	return lootTarget
+end
 
-	if event == "LOOT_OPENED" then
-		if RaidRoll_DB["debug"] == true then 
-			RR_Test(event)
-			RR_Test(arg1)
-			RR_Test(arg2)
+function RR_TrackItem(id, rarity)
+	return id and (RaidRoll_DB.debug or (not excludedItems[id] and (allowedItems[id] or (tonumber(rarity) or 0) > 3)))
+end
+
+local function SendLootData(packet, guild)
+	if IsInGroup() then SendAddonMessage("RRL", packet, RR_GroupChannel()) end
+	if guild and IsInGuild() then SendAddonMessage("RRL", packet, "GUILD") end
+end
+
+function RR_RequestLoot()
+	if time() < RR_LastItemDataReSent + 5 then return end
+	RR_LastItemDataReSent = time()
+	SendLootData("Request", true)
+end
+
+function RR_LootWindowEvent(self, event, ...)
+	if event == "CHAT_MSG_ADDON" then
+		local prefix, packet, channel, sender = ...
+		if prefix ~= "RRL" or not packet or not sender or not RaidRoll_DB then return end
+		if Ambiguate(sender, "none") == UnitName("player") then return end
+		if channel ~= "RAID" and channel ~= "PARTY" and channel ~= "INSTANCE_CHAT" and channel ~= "GUILD" then return end
+		if packet == "Request" then
+			if lootOpen and time() >= RR_LastItemDataReSent + 5 then
+				RR_LastItemDataReSent = time()
+				local epoch = RR_LootEpoch
+				C_Timer.After(5, function()
+					if lootOpen and RR_LootEpoch == epoch then RR_SendItemInfo() end
+				end)
+			end
+		elseif RaidRoll_LootTrackerLoaded and RaidRoll_Loot_Slider then
+			RR_AddonMessageReceived(packet, channel)
 		end
-		
+		return
+	end
+	RR_LootEpoch = RR_LootEpoch + 1
+	StaticPopup_Hide("RaidRollGiveLoot")
+	if event == "LOOT_CLOSED" then
+		lootOpen, lootTarget, lootName = false, nil, nil
+	elseif event == "LOOT_OPENED" then
+		lootOpen = true
+		lootTarget = UnitGUID("target")
+		lootName = nil
+		if lootTarget and (C_GUID.IsCreature(lootTarget) or C_GUID.IsVehicle(lootTarget)) then
+			lootName = UnitName("target")
+		end
 		RR_SendItemInfo()
 	end
 end
 
 function RR_SendItemInfo()
-    local player_name, mob_name, mob_guid, numLootItems,
-        LootNumber, WeHaveFoundAnItem, ItemLink, AcceptItem,
-        DontAcceptItem, AcceptableZone, ZoneName, Seperator,
-        Version, String, ItemId
-
-	player_name = UnitName("player") 
-	mob_name = UnitName("target") 
-	mob_guid = UnitGUID("target")
-	
-	if mob_guid == nil then mob_guid = "0xF1008F32001790BE" end
-	
-	-- Check if we are looking at a mob
-	if mob_guid ~= nil then
-	
-	-- Breakdown the guid to see if its an npc
-		local B = tonumber(mob_guid:sub(5, 5), 16)
-		local maskedB = B % 8 -- x % 8 has the same effect as x & 0x7 on numbers <= 0xf
-		local knownTypes = { [0] = "player", [3] = "NPC", [4] = "pet", [5] = "vehicle" }
-		local Type
-		if knownTypes[maskedB] ~= nil then 
-			Type = knownTypes[maskedB]
-		else
-			Type = "unknown entity!"
-		end
-		if RaidRoll_DB["debug"] == true then RR_Test("Your target is a " .. Type) end
-		
-		if Type ~= "NPC" then mob_name = "Unknown" end
-		
-		-- if RaidRoll_DB["debug"] == true then RR_Test(mob_name.." has the GUID: "..mob_guid) end
-		
-		-- Create an array for the mob GUID
-		-- if RaidRoll_DB["Loot"][mob_guid] == nil then RaidRoll_DB["Loot"][mob_guid] = {} end
-		-- if RaidRoll_DB["Loot"][mob_guid]["ALREADY FOUND"] == nil then
-			
-		-- Set it so that we know the mob has been found
-		-- RaidRoll_DB["Loot"][mob_guid]["ALREADY FOUND"] = true
-		-- if RaidRoll_DB["debug"] == true then RR_Test("New Mob Found!") end
-			
-		-- Get the number of items on the body
-			numLootItems = GetNumLootItems()
-			
-			LootNumber = 0
-			
-		-- Check if the mob has loots
-			if numLootItems ~= nil then
-				if RaidRoll_DB["debug"] == true then RR_Test("The Mob Has Loots!") end
-				if RaidRoll_DB["debug"] == true then RR_Test(numLootItems .. " items found") end
-				
-			-- Used later to see if an item was found yet
-				WeHaveFoundAnItem = false
-				
-			-- Start scanning for items
-				for i=1,numLootItems do
-				-- If its an item
-					if LootSlotIsItem(i) then
-						if WeHaveFoundAnItem == false then
-						-- If we are currently looking at the last window
-	--						if RaidRoll_DB["Loot"]["TOTAL WINDOWS"] == RaidRoll_DB["Loot"]["CURRENT WINDOW"] then
-							--then increment the current window ID
-	--							RaidRoll_DB["Loot"]["CURRENT WINDOW"] = RaidRoll_DB["Loot"]["CURRENT WINDOW"] + 1
-	--						end
-							
-						-- Add a window to the list of windows
-	--						RaidRoll_DB["Loot"]["TOTAL WINDOWS"] = RaidRoll_DB["Loot"]["TOTAL WINDOWS"] + 1
-	--						Max_LootID = RaidRoll_DB["Loot"]["TOTAL WINDOWS"]
-							
-							
-						-- Set the Identifier to the mob guid
-	--						if RaidRoll_DB["Loot"][Max_LootID] == nil then RaidRoll_DB["Loot"][Max_LootID] = mob_guid end
-							
-							WeHaveFoundAnItem = true
-						end
-						
-						--for j=1,10 do
-							
-						-- Increase the count by 1 (because an item was found)
-							LootNumber = LootNumber + 1
-							
-						-- Get the ICON and ITEMLINK
-							local lootIcon, lootName, lootQuantity, rarity = GetLootSlotInfo(i)
-							ItemLink = GetLootSlotLink(i) 
-							
-						-- Create an array
-							if RR_Check_lootName == nil then RR_Check_lootName = {} end
-							
-							AcceptItem = false
-							
-							local _, _, _, _, ItemId = string.find(ItemLink, "|?c?f?f?(%x*)|?H?([^:]*):?(%d+):?(%d*):?(%d*):?(%d*):?(%d*):?(%d*):?(%-?%d*):?(%-?%d*):?(%d*)|?h?%[?([^%[%]]*)%]?|?h?|?r?")
-							ItemId = tonumber(ItemId)
-							
-							local _, _, _, ItemLvl = GetItemInfo(ItemId)
-							ItemLvl = tonumber(ItemLvl) or 0
-							
-						-- Special rare items that should be included
-							if 	ItemId == 	46110 	or		-- Alchemist's Cache
-								ItemId == 	47556	or		-- Crusader Orb
-								ItemId == 	45087	or		-- Runed Orb
-								ItemId == 	49908	then	-- Primordial Saronite
-									AcceptItem = true
-									if RaidRoll_DB["debug"] == true then RR_Test("[Rarity] This is an acceptable Item - " .. lootName) end
-							else
-								if RaidRoll_DB["debug"] == true then RR_Test("[Rarity] This is >NOT< an acceptable Item - " .. lootName) end
-							end
-							
-							
-							DontAcceptItem = false
-						-- Special epic items that should not be included
-							if 	ItemId == 	34057 	or		-- Abyss Crystal
-							
-								ItemId == 	36931	or		-- Ametrine
-								ItemId == 	36919	or		-- Cardinal Ruby
-								ItemId == 	36928	or		-- Dreadstone
-								ItemId == 	36934	or		-- Eye of Zul
-								ItemId == 	36922	or		-- King's Amber
-								ItemId == 	36925	or		-- Majestic Zircon
-								
-								ItemId == 	47241	or		-- Emblem of Triumph
-								ItemId == 	49426	then	-- Emblem of Frost
-									DontAcceptItem = true
-									if RaidRoll_DB["debug"] == true then RR_Test("[Epic Items] This is >NOT< an acceptable Item - " .. lootName) end
-							else
-								if RaidRoll_DB["debug"] == true then RR_Test("[Epic Items] This is an acceptable Item - " .. lootName) end
-							end
-							
-							AcceptableZone = false
-							
-						-- Non-Localized zone info
-							ZoneName = GetRealZoneText()
-							
-							if 	ZoneName == "Trial of the Crusader" or
-								ZoneName == "Icecrown Citadel" or
-								ZoneName == "Naxxramas" or
-								ZoneName == "Onyxia's Lair" or
-								ZoneName == "The Eye of Eternity" or
-								ZoneName == "The Obsidian Sanctum" or
-								ZoneName == "Ulduar" or
-								ZoneName == "Vault of Archavon" or
-								ZoneName == "Испытание крестоносца" or
-								ZoneName == "Цитадель Ледяной Короны" or
-								ZoneName == "Наксрамас" or
-								ZoneName == "Логово Ониксии" or
-								ZoneName == "Око Вечности" or
-								ZoneName == "Обсидиановое святилище" or
-								ZoneName == "Ульдуар" or
-								ZoneName == "Склеп Аркавона" then
-									AcceptableZone = true
-									if RaidRoll_DB["debug"] == true then RR_Test("This is an acceptable Zone - " .. ZoneName) end
-							else
-								if RaidRoll_DB["debug"] == true then RR_Test("This is >NOT< an acceptable zone - " .. ZoneName) end
-							end
-							
-							if RaidRoll_DBPC[UnitName("player")]["RR_Frame_WotLK_Dung_Only"] == false then
-								local name, ins_type, _, _, maxPlayers = GetInstanceInfo()
-								if RaidRoll_DB["debug"] == true then RR_Test("ins_type - " .. ins_type) end
-								if ins_type == "raid" or RaidRoll_DB["debug"] == true then
-									AcceptableZone = true
-									if RaidRoll_DB["debug"] == true then RR_Test("This is a Raid - " .. ZoneName) end
-								end
-							end
-							
-							--[[
-							Trial of the Crusader
-							Icecrown Citadel
-							Naxxramas
-							Onyxia's Lair
-							The Eye of Eternity
-							The Obsidian Sanctum
-							Ulduar
-							Vault of Archavon
-							--]]
-							
-							RR_Check_lootName[LootNumber] = lootName
-							local tempLootName = lootName
-							
-							if LootNumber > 1 then
-								local LootCount = 0
-								for i = 1, LootNumber - 1 do
-								-- Check if the lootName is the same as one in the list
-									if lootName == RR_Check_lootName[i] then
-										LootCount = LootCount + 1
-										lootName = tempLootName .. LootCount
-										RR_Check_lootName[LootNumber] = lootName
-									end
-								end
-							end
-							
-							--local _, _, Color, Ltype, Id, Enchant, Gem1, Gem2, Gem3, Gem4, Suffix, Unique, LinkLvl, Name = string.find(ItemLink, "|?c?f?f?(%x*)|?H?([^:]*):?(%d+):?(%d*):?(%d*):?(%d*):?(%d*):?(%d*):?(%-?%d*):?(%-?%d*):?(%d*)|?h?%[?([^%[%]]*)%]?|?h?|?r?")
-							--if RaidRoll_DB["debug"] == true then RR_Test("Item ID = " .. Id) end
-							
-							Seperator = "\a" -- "\226\149\145"
-							Version = "Beta_2"
-							String = ""
-							
-							--[[ beta string format
-							String = (
-										Version .. Seperator .. 
-										player_name .. Seperator .. 
-										mob_name .. Seperator .. 
-										ItemId .. Seperator ..
-										lootName.. Seperator ..
-										ItemLvl
-									) 
-							--]]
-							
-							String = (Version .. Seperator .. 
-										player_name .. Seperator .. 
-										mob_name .. Seperator .. 
-										ItemId .. Seperator ..
-										lootName .. Seperator ..
-										ItemLvl) 
-							
-							if time() >= RR_LastItemDataReSent + 60 then
-								RR_LastItemDataReSent = time() - 10
-								SendAddonMessage("RRL", "Request", "RAID")
-							end
-
-							--[[
-								/cast [target=focus] Tricks of the Trade
-								/run SendChatMessage("ToTT nuke!" ,"WHISPER" ,nil ,UnitName("focus"))
-						
-								UnitName("focus")
-							--]]
-							
-							--[[
-							0 for grey, 
-							1 for white items and quest items, 
-							2 for green, 
-							3 for blue,
-							4 for epic,
-							5 for legendary,
-							--]]
-							
-						-- Send items with epic or higher quality, also send items on the acceptable items list.
-						-- Also, only send items from an acceptable zone (raid)
-							if rarity > 3 or RaidRoll_DB["debug"] == true or AcceptItem == true then
-								if AcceptableZone == true or RaidRoll_DB["debug"] == true then
-									if DontAcceptItem == false or RaidRoll_DB["debug"] == true then
-										if UnitInRaid("player") ~= nil then
-											SendAddonMessage("RRL", String, "RAID")
-										end
-										if IsInGuild() then
-											SendAddonMessage("RRL", String, "GUILD")
-										end
-									end
-								end
-							end
-							
-		--					RaidRoll_DB["Loot"][mob_guid]["LOOTER NAME"] 	= player_name
-		--					RaidRoll_DB["Loot"][mob_guid]["MOB NAME"] 		= mob_name
-		--					RaidRoll_DB["Loot"][mob_guid]["TOTAL ITEMS"] 	= LootNumber
-							
-		--					if RaidRoll_DB["Loot"][mob_guid]["ITEM_" .. LootNumber] == nil then RaidRoll_DB["Loot"][mob_guid]["ITEM_" .. LootNumber] = {} end
-							
-		--					RaidRoll_DB["Loot"][mob_guid]["ITEM_" .. LootNumber]["ITEMLINK"] 	= ItemLink
-		--					RaidRoll_DB["Loot"][mob_guid]["ITEM_" .. LootNumber]["ICON"]		= lootIcon
-		--					RaidRoll_DB["Loot"][mob_guid]["ITEM_" .. LootNumber]["WINNER"]		= "-"
-		--					RaidRoll_DB["Loot"][mob_guid]["ITEM_" .. LootNumber]["RECEIVED"]	= "-"
-						--end
-						
-						
-						if RaidRoll_DB["debug"] == true then 
-							RR_Test(ItemLink)
-							RR_Test(lootIcon)
-							RR_Test(lootName)
-							RR_Test(lootQuantity)
-							RR_Test(rarity)	
-						end
-						
-						if RaidRoll_LootTrackerLoaded == true then
-							RR_Loot_Display_Refresh()	
-						end
-					end
+	if not lootOpen or not RaidRoll_DB then return end
+	local name = UnitName("player")
+	local options = RaidRoll_DBPC[name]
+	if not options then return end
+	local _, kind, _, _, _, _, _, instance = GetInstanceInfo()
+	local wrath = wrathRaids[instance] or wrathNames[GetRealZoneText()]
+	if not RaidRoll_DB.debug and not wrath and (kind ~= "raid" or options.RR_Frame_WotLK_Dung_Only) then return end
+	local copies = {}
+	for i = 1, GetNumLootItems() do
+		if GetLootSlotType(i) == LOOT_SLOT_ITEM then
+			local icon, label, _, quality = GetLootSlotInfo(i)
+			local link = GetLootSlotLink(i)
+			local item = link and link:match("item:[^|]+")
+			local id = item and tonumber(item:match("item:(%d+)"))
+			if RR_TrackItem(id, quality) then
+				local title, _, _, level = GetItemInfo(link)
+				local mob = lootName
+				if GetLootSourceInfo then
+					local source = GetLootSourceInfo(i)
+					if source and source ~= lootTarget then mob = nil end
 				end
-			--end	
+				mob = mob or UNKNOWN
+				label = label or title or tostring(id)
+				local copy = copies[label] or 0
+				copies[label] = copy + 1
+				if copy > 0 then label = label .. copy end
+				local fields = {"Beta_2", name, mob, id, label, level or 0}
+				local packet = table.concat(fields, "\a")
+				if #packet > 250 then
+					fields[5] = id .. "#" .. copy
+					packet = table.concat(fields, "\a")
+				end
+				if #packet + #item + 1 <= 250 then packet = packet .. "\a" .. item end
+				if RaidRoll_LootTrackerLoaded and RaidRoll_Loot_Slider then
+					RR_AddonMessageReceived(packet, "LOCAL", link, quality, icon)
+				end
+				if #packet <= 250 then SendLootData(packet, true) end
+			end
 		end
 	end
 end
@@ -369,7 +283,7 @@ function RR_MouseOverTooltip(ID)
 		
 		if RR_RollData ~= nil and RR_RollData[rr_CurrentRollID] ~= nil and RR_RollData[rr_CurrentRollID][CharID] ~= nil then
 			RR_Tooltips[ID] = RollerName[rr_CurrentRollID][CharID] .. " " .. RollerRoll[rr_CurrentRollID][CharID] .. " " .. RR_RollData[rr_CurrentRollID][CharID]["LowHigh"]
-			if RaidRoll_DBPC[UnitName("player")]["RR_EPGP_Enabled"] ==  true then
+			if RR_EPGPHasLoaded and RaidRoll_DBPC[UnitName("player")].RR_EPGP_Enabled then
 				RR_Tooltips[ID] = RollerName[rr_CurrentRollID][CharID] .. " " .. RR_RollData[rr_CurrentRollID][CharID]["EPGPValues"] .. " PR: " .. RR_EPGP_PRValue[rr_CurrentRollID][CharID]
 			end
 		else
@@ -414,6 +328,10 @@ function RaidRoll_OnLoad(self)
   
   self:RegisterEvent("CHAT_MSG_PARTY")
   self:RegisterEvent("CHAT_MSG_PARTY_LEADER")
+	self:RegisterEvent("CHAT_MSG_INSTANCE_CHAT")
+	self:RegisterEvent("CHAT_MSG_INSTANCE_CHAT_LEADER")
+	self:RegisterEvent("GROUP_ROSTER_UPDATE")
+	self:RegisterEvent("PLAYER_GUILD_UPDATE")
   
   self:RegisterEvent("CHAT_MSG_RAID")
   self:RegisterEvent("CHAT_MSG_RAID_LEADER")
@@ -422,7 +340,8 @@ function RaidRoll_OnLoad(self)
   self:RegisterEvent("CHAT_MSG_YELL")
   self:RegisterEvent("CHAT_MSG_WHISPER")
   --self:RegisterEvent("CHAT_MSG_ADDON")
-  self:RegisterEvent("GUILD_ROSTER_UPDATE")
+	self:RegisterEvent("GUILD_ROSTER_UPDATE")
+	RegisterAddonMessagePrefix("RRL")
   self:RegisterEvent("ADDON_LOADED")   
   self:RegisterEvent("VARIABLES_LOADED")  -- Fired when saved variables are loaded
 
@@ -434,6 +353,8 @@ function RaidRoll_OnLoad(self)
   local RR_LootEventHook = CreateFrame("Frame")
  
   RR_LootEventHook:RegisterEvent("LOOT_OPENED")
+  RR_LootEventHook:RegisterEvent("LOOT_CLOSED")
+  RR_LootEventHook:RegisterEvent("PARTY_LOOT_METHOD_CHANGED")
   RR_LootEventHook:RegisterEvent("CHAT_MSG_ADDON")
   
   RR_LootEventHook:SetScript("OnEvent", RR_LootWindowEvent)
@@ -485,50 +406,14 @@ function RR_ClearAllData_Startup()
   RR_Doing_a_New_Roll = false
   
   if RR_LastItemDataReSent == nil then RR_LastItemDataReSent = time() - 60 end
-  RR_SendRequestFrame = CreateFrame("Frame")
 end
 
 function RaidRoll_Window_Scroll(direction)
-	-- Debugging, shows the direction and value
-	if RaidRoll_DB["debug"] == true then RR_Test(direction) end
-	if RaidRoll_DB["debug"] == true then RR_Test(RaidRoll_Slider:GetValue()) end
-
-	-- Dont scroll unless a maxplayers value exists
-	if MaxPlayers[rr_CurrentRollID] ~= nil then
-		if MaxPlayers[rr_CurrentRollID] >= 5 then
-			RaidRoll_MaxNumber = MaxPlayers[rr_CurrentRollID] - 4
-		--else
-			--RaidRoll_MaxNumber = 1
-		--end
-			
-			RaidRoll_MaxNumber_Slider = RaidRoll_MaxNumber
-			
-			if rr_CurrentRollID > 0 and RaidRoll_MaxNumber > 1 then RaidRoll_MaxNumber_Slider = RaidRoll_MaxNumber - 1 end
-			
-			RaidRoll_Slider:SetMinMaxValues(1, RaidRoll_MaxNumber_Slider)
-			
-			
-			RaidRoll_Slider:SetValue(RaidRoll_Slider:GetValue() - (direction * 3))
-			
-			if RaidRoll_Slider:GetValue() > RaidRoll_MaxNumber then
-				RaidRoll_Slider:SetValue(RaidRoll_MaxNumber)
-			end
-			
-			RR_ScrollOffset = RaidRoll_Slider:GetValue() - 1
-			
-			--for i=1, 5 do
-				--if InviteHelper_Position[i+RaidRoll_Slider:GetValue()] ~= nil then
-				--	_G["InviteHelper_GMButton_name" .. i]:SetText(i+RaidRoll_Slider:GetValue() - 1 .. ": " .. RaidRoll_Position[i+RaidRoll_Slider:GetValue()])		
-				--else
-				--	_G["InviteHelper_GMButton_name" .. i]:SetText("")	
-				--end
-			--end
-			
-		 --RaidRoll_Slider.tooltipText = RaidRoll_Slider:GetValue() .. " - " .. RaidRoll_Slider:GetValue() + 4
-		 
-			RR_Display(rr_CurrentRollID)
-		end
-	end
+	if not MaxPlayers[rr_CurrentRollID] then return end
+	local limit = math.max(1, MaxPlayers[rr_CurrentRollID] - 4)
+	local position = math.max(1, math.min(limit, RaidRoll_Slider:GetValue() - direction * 3))
+	RR_ScrollOffset = position - 1
+	RR_Display(rr_CurrentRollID)
 end
 
 -- TOGGLE THE OPTIONS MENU
@@ -546,6 +431,12 @@ function RR_Roll_Options_Toggle()
 end
 
 ----------------------------------------------------------------------------------------------
+
+local function StartRollTimer(offset)
+	RR_Timestamp = time() + (offset or 0)
+	RR_RollCountdown, RR_AnnounceCountdowns = false, false
+	RR_HasAnnounced_10_Sec, RR_HasAnnounced_5_Sec = false, false
+end
 
 function RaidRoll_Event(self, event, ...)
 	local arg1, arg2, arg3, arg4, arg5, arg6 = ...
@@ -570,13 +461,22 @@ function RaidRoll_Event(self, event, ...)
 
     -- Set up the variables with default values and set up the check boxes
 	if event == "VARIABLES_LOADED" then
-		RR_SetupVariables()	
+		RefreshGuildRoster()
+		RR_SetupVariables()
+		RR_RequestGuildRoster()
 		RR_SetupSlashCommands()
 		RR_EPGP_Setup()
 	end
 	
-	if event == "GUILD_ROSTER_UPDATE" then
+	if not RaidRoll_DB or not RaidRoll_DBPC then return end
+	if event == "GUILD_ROSTER_UPDATE" or event == "PLAYER_GUILD_UPDATE" then
+		RefreshGuildRoster()
 		RR_GuildRankUpdate()
+		if MaxPlayers and MaxPlayers[rr_rollID] and MaxPlayers[rr_rollID] > 0 and time() < RR_Timestamp + 60 then
+			rr_RollSort(rr_rollID)
+		end
+	elseif event == "GROUP_ROSTER_UPDATE" and RaidRoll_LootTrackerLoaded and RaidRoll_Loot_Slider then
+		RR_Loot_Display_Refresh()
 	end
 
 	-- Debugging, show the events that occured and the arguments
@@ -585,184 +485,95 @@ function RaidRoll_Event(self, event, ...)
 			if arg1 == nil or (arg1 ~= nil and (arg1 ~= "Crb" and arg1 ~= "LGP")) then
 				RR_Test("An event has occured")
 				RR_Test(event) 
-				if arg1 ~= nil then RR_Test("1 .. " .. arg1) end
-				if arg2 ~= nil then RR_Test("2 .. " .. arg2) end
-				if arg3 ~= nil then RR_Test("3 .. " .. arg3) end 
-				if arg4 ~= nil then RR_Test("4 .. " .. arg4) end 
-				if arg5 ~= nil then RR_Test("5 .. " .. arg5) end 
-				if arg6 ~= nil then RR_Test("6 .. " .. arg6) end 
+				if arg1 ~= nil then RR_Test("1 .. " .. tostring(arg1)) end
+				if arg2 ~= nil then RR_Test("2 .. " .. tostring(arg2)) end
+				if arg3 ~= nil then RR_Test("3 .. " .. tostring(arg3)) end
+				if arg4 ~= nil then RR_Test("4 .. " .. tostring(arg4)) end
+				if arg5 ~= nil then RR_Test("5 .. " .. tostring(arg5)) end
+				if arg6 ~= nil then RR_Test("6 .. " .. tostring(arg6)) end
 			end
 		end
 	end
 
-	if event == "CHAT_MSG_PARTY" or event == "CHAT_MSG_PARTY_LEADER" or event == "CHAT_MSG_RAID"
-		or event == "CHAT_MSG_RAID_LEADER" or event == "CHAT_MSG_RAID_WARNING" or event == "CHAT_MSG_SAY"
-	then
-		local arg1_s = string.lower(arg1)
-		
-		if string.find(arg1, RAIDROLL_LOCALE["Rolling_Ends_in_10_Sec"]) then
-			RR_FinishRolling(true, 10)
-		end
-		
-		if string.find(arg1, RAIDROLL_LOCALE["Rolling_Ends_in_5_Sec"]) then
-			RR_HasAnnounced_10_Sec = true
-			RR_FinishRolling(true, 5)
-		end
-		
-		if string.find(arg1_s, "item:") then
-			
-			--Find the start and end location of the item link
-			local xRR_Start_Loc, _ = string.find(arg1_s, "item:")
-			local _, xRR_End_Loc = string.find(arg1_s, "|h|r")
-			
-			if xRR_Start_Loc == nil then xRR_Start_Loc = 0 end
-			if xRR_End_Loc == nil then xRR_End_Loc = 0 end
-			
-			--Get the words before and after the item link
-			local RR_String_minus_ILink1 = strsub(arg1, 0, xRR_Start_Loc - 12)
-			local RR_String_minus_ILink2 = strsub(arg1, xRR_End_Loc, strlen(arg1))
-			
-			--If they are nil set them to blank values
-			if RR_String_minus_ILink1 == nil then RR_String_minus_ILink1 = "" end
-			if RR_String_minus_ILink2 == nil then RR_String_minus_ILink2 = "" end
-
-			--Put them together
-			local RR_String_minus_ILink = RR_String_minus_ILink1 .. RR_String_minus_ILink2
-			
-		-- use lower case characters
-			RR_String_minus_ILink = string.lower(RR_String_minus_ILink)
-			
-			if RaidRoll_DB["debug"] == true then RR_Test(RR_String_minus_ILink) end	
-			
-			local RR_ChatRollFound = string.find(RR_String_minus_ILink, "roll")
-			--[[
-			if RR_ChatRollFound == nil then
-				RR_ChatRollFound = string.find(RR_String_minus_ILink, RAIDROLL_LOCALE["Roll"])
-			end
-			--]]
-			
-			-- Includes german searching for roll announcement
-			if string.find(arg1_s, "|h|r") ~= nil and string.find(RR_String_minus_ILink, "raid roll") == nil and (RR_ChatRollFound ~= nil  or event == "CHAT_MSG_RAID_WARNING") then 
-				if RaidRoll_DB["debug"] == true then RR_Test("Rolling on an item detected") end
-				
-				if IsInGuild() then GuildRoster() end
-				if IsInGuild() then RR_GetEPGPGuildData() end
-				
-				--Timestamp of when the rolling was announced
-				RR_Timestamp = time() + RaidRoll_DBPC[UnitName("player")]["Time_Offset"]
-				if RaidRoll_DB["debug"] == true then  RR_Test("Timestamp set to :" .. RR_Timestamp) end	--Debugging, displays the timestamp
-				
-				-- This being false tells us that we should begin decrementing the counter
-				RR_Doing_a_New_Roll = false
-				
-				--Cut the itemlink out of the string
-                    local xRR_ItemLink
-				if xRR_Start_Loc ~= nil and xRR_End_Loc ~= nil then
-					xRR_ItemLink = strsub(arg1, xRR_Start_Loc - 12, xRR_End_Loc)
-				end
-				--For debugging, show the itemlink
-				if RaidRoll_DB["debug"] == true then RR_Test(xRR_ItemLink) end
-				
-				if rr_Item[rr_rollID] ~= "ID #" .. rr_rollID or RollerName[rr_rollID][1] ~= "" then
-					rr_rollID = rr_rollID + 1	
-					if rr_CurrentRollID + 1 == rr_rollID then
-						rr_CurrentRollID = rr_rollID
-					end
-				end
-				
-				rr_Item[rr_rollID] = xRR_ItemLink
-				rr_RollSort(rr_rollID, 0, "", true)
-				
-				if RaidRoll_DB["debug"] == true then RR_Test("New item roll found, ID#" .. rr_rollID) end
-			end
-			
-			RR_Rolling_on_item = true
-		end
-	end
-	
-	if RaidRoll_DBPC[UnitName("player")] ~= nil then
-		if RaidRoll_DBPC[UnitName("player")]["RR_RollCheckBox_Track_EPGPSays"] == true then
-			if event == "CHAT_MSG_WHISPER" or event == "CHAT_MSG_PARTY" or event == "CHAT_MSG_PARTY_LEADER" or event == "CHAT_MSG_RAID" or event == "CHAT_MSG_RAID_LEADER" or event == "CHAT_MSG_RAID_WARNING" or event == "CHAT_MSG_SAY" then
-				if arg1 ~= nil and arg2 ~= nil then
-					local arg1_s = string.lower(arg1)
-					
-					if string.find(arg1_s, "%!epgp") then
-						RR_ARollHasOccured(arg2, "1", "1", "100")
-					end
-				end
-			end
-		end
-	end
-	
-	if RaidRoll_DBPC[UnitName("player")] ~= nil then
-		if RaidRoll_DBPC[UnitName("player")]["RR_RollCheckBox_Track_Bids"] == true then
-			if event == "CHAT_MSG_WHISPER" or event == "CHAT_MSG_PARTY" or event == "CHAT_MSG_PARTY_LEADER" or event == "CHAT_MSG_RAID" or event == "CHAT_MSG_RAID_LEADER" or event == "CHAT_MSG_RAID_WARNING" or event == "CHAT_MSG_SAY" then
-				local arg1_s = string.lower(arg1)
-				
-				if string.find(arg1_s, "%!bid") then
-					
-					local _, bid = strsplit(" ", arg1_s)
-					
-					RR_Test(bid)
-					RR_Test(tonumber(bid))
-					
-					if tonumber(bid) ~= nil then
-						RR_ARollHasOccured(arg2, bid, "1", "100")
-					else
-						if RaidRoll_DBPC[UnitName("player")]["RR_RollCheckBox_Num_Not_Req"] == true then 
-							RR_ARollHasOccured(arg2, 0, "1", "100")
-						end
-					end
-				end
-			end
-		end
-	end
-	
-	-- Roll handler
+	local options = RaidRoll_DBPC[UnitName("player")]
+	if not options or not Raid_Roll_AutoUpdate or type(arg1) ~= "string" then return end
 	if event == "CHAT_MSG_SYSTEM" then
-		if arg1 ~= nil then 
-			if string.find(arg1, "%(") ~= nil then
-				if string.find(arg1, "%)") ~= nil then
-					if string.find(arg1, "%-") ~= nil then
-						local Name, Roll, Low, High = RR_RollHandler(arg1)
-						
-						if Name ~= nil and Roll ~= nil and Low ~= nil and High ~= nil then
-							RR_ARollHasOccured(Name, Roll, Low, High)
-						end
-					end
-				end
-			end
-
-			--zhCN code
-			if GetLocale() == "zhCN" then
-				if string.find(arg1, "%（") ~= nil then	
-					if string.find(arg1, "%）") ~= nil then
-						if string.find(arg1, "%-") ~= nil then
-
-							local Name, Roll, Low, High = RR_RollHandler(arg1)
-						
-							if Name ~= nil and Roll ~= nil and Low ~= nil and High ~= nil then
-								RR_ARollHasOccured(Name, Roll, Low, High)
-							end
-						end
-					end
-				end
-			end
+		local name, roll, low, high = RR_RollHandler(arg1)
+		if name then RR_ARollHasOccured(name, roll, low, high) end
+		return
+	end
+	local public = event == "CHAT_MSG_PARTY" or event == "CHAT_MSG_PARTY_LEADER"
+		or event == "CHAT_MSG_RAID" or event == "CHAT_MSG_RAID_LEADER"
+		or event == "CHAT_MSG_INSTANCE_CHAT" or event == "CHAT_MSG_INSTANCE_CHAT_LEADER"
+		or event == "CHAT_MSG_RAID_WARNING" or event == "CHAT_MSG_SAY"
+	if not public and event ~= "CHAT_MSG_WHISPER" then return end
+	local message = strtrim(strlower(arg1))
+	if arg2 and options.RR_RollCheckBox_Track_EPGPSays and message == "!epgp" then
+		RR_ARollHasOccured(arg2, 1, 1, 100, true)
+		return
+	end
+	if arg2 and options.RR_RollCheckBox_Track_Bids then
+		local bid = tonumber(message:match("^!bid%s+(%d+)$"))
+		if not bid and message == "!bid" and options.RR_RollCheckBox_Num_Not_Req then bid = 0 end
+		if bid then
+			RR_ARollHasOccured(arg2, bid, 1, 100, true)
+			return
 		end
 	end
+	if not public then return end
+	if event == "CHAT_MSG_SAY" and IsInGroup() then
+		local members = CurrentGroupMembers()
+		if not arg2 or not members[strlower(Ambiguate(arg2, "none"))] then return end
+	end
+	if arg1:find(RAIDROLL_LOCALE["Rolling_Ends_in_10_Sec"], 1, true) then
+		RR_FinishRolling(true, 10)
+	elseif arg1:find(RAIDROLL_LOCALE["Rolling_Ends_in_5_Sec"], 1, true) then
+		RR_HasAnnounced_10_Sec = true
+		RR_FinishRolling(true, 5)
+	end
+	local first, last = arg1:find("|c%x%x%x%x%x%x%x%x|Hitem:[^|]+|h.-|h|r")
+	if not first then return end
+	local announcement = (arg1:sub(1, first - 1) .. arg1:sub(last + 1)):gsub("[A-Z]", strlower)
+	if announcement:find("raid roll", 1, true) or announcement:find("re-rolling", 1, true) then return end
+	if event ~= "CHAT_MSG_RAID_WARNING" and not announcement:find("roll", 1, true)
+		and not announcement:find("ролл", 1, true) and not announcement:find("Ролл", 1, true)
+		and not announcement:find("РОЛЛ", 1, true) then return end
+	RR_RequestGuildRoster()
+	StartRollTimer(options.Time_Offset)
+	RR_Doing_a_New_Roll = false
+	RR_Rolling_on_item = true
+	if rr_Item[rr_rollID] ~= "ID #" .. rr_rollID or RollerName[rr_rollID][1] ~= "" then
+		rr_rollID = rr_rollID + 1
+		if rr_CurrentRollID + 1 == rr_rollID then rr_CurrentRollID = rr_rollID end
+	end
+	rr_Item[rr_rollID] = arg1:sub(first, last)
+	rr_RollSort(rr_rollID, 0, "", true)
 end
 
-function RR_ARollHasOccured(Name, Roll, Low, High)
+function RR_ARollHasOccured(Name, Roll, Low, High, isBid)
 
-	if IsInGuild() then GuildRoster() end
-	if IsInGuild() then RR_GetEPGPGuildData() end
+	if not Name or Name == "" then return end
+	Name = Ambiguate(Name, "none")
+	RR_RequestGuildRoster()
 
 	local Roll = tonumber(Roll)
 	local Low = tonumber(Low)
 	local High = tonumber(High)
+	if not Roll or not Low or not High then return end
+	if RR_Has_Rolled and GetTime() > Raid_Roll_AutoUpdate_Time then RR_Has_Rolled = false end
+	if RR_Has_Rolled and not isBid and Name == UnitName("player") and Low == 1 and High == RR_num then
+		RR_Has_Rolled = false
+		if not IsInGroup() or not SameRoster(GroupRoster()) then return RR_Test(RAIDROLL_LOCALE["Roster_Changed"]) end
+		if RR_Name_Array[Roll] then
+			SendChatMessage(">>> " .. RR_Name_Array[Roll] .. " " .. RAIDROLL_LOCALE["Wins"] .. " <<<", RR_GroupChannel())
+		end
+		return
+	end
 
 	-- Standard Roll Catcher
 	if RR_Rolling_on_item == true then
+		local members = CurrentGroupMembers()
+		if members and not members[strlower(Name)] then return end
 		-- Debugging, tells us how long after the announcement the roll was detected
 		if RaidRoll_DB["debug"] == true then RR_Test("Roll detected " .. time() - RR_Timestamp .. " seconds after announcement") end
 			
@@ -770,7 +581,7 @@ function RR_ARollHasOccured(Name, Roll, Low, High)
 		if time() < RR_Timestamp + 60 or RaidRoll_DBPC[UnitName("player")]["RR_Track_Unannounced_Rolls"] == true then
 			--This creates a new window for rolls made more than 60 seconds after the last roll if the option to track unannounced rolls is turned on
 			if RaidRoll_DBPC[UnitName("player")]["RR_Track_Unannounced_Rolls"] == true then
-				if time() > RR_Timestamp + 60 then
+				if time() >= RR_Timestamp + 60 then
 					RR_NewRoll()
 				end
 			end
@@ -818,163 +629,39 @@ function RR_ARollHasOccured(Name, Roll, Low, High)
 			else
 				rr_RollSort(rr_rollID, Roll, Name, true, false, LegitRoll, LowHigh)
 				
-				if RR_RollCheckBox_Multi_Rollers:GetChecked() then
-					if GetNumRaidMembers() ~= 0 then
-						SendChatMessage(RAIDROLL_LOCALE["Multiroll_by"] .. Name, "RAID")
-					elseif GetNumPartyMembers() > 0 then
-						SendChatMessage(RAIDROLL_LOCALE["Multiroll_by"] .. Name, "PARTY")
-					else
-						SendChatMessage(RAIDROLL_LOCALE["Multiroll_by"] .. Name, "SAY")
-					end
+				if IsInGroup() and RR_CanAnnounce() and RaidRoll_DBPC[UnitName("player")].RR_Roll_Tracking_Enabled
+					and RR_RollCheckBox_Multi_Rollers:GetChecked() then
+					SendChatMessage(RAIDROLL_LOCALE["Multiroll_by"] .. Name, RR_GroupChannel())
 				end 
 			end
 		end
 	end
 	
-	-- Raid Roll Catcher
-	if RR_Has_Rolled == true then
-	--Check if the player rolling is the user
-		if Name == UnitName("player") then
-			if RaidRoll_DB["debug"] == true then RR_Test("You have rolled on a raid roll") end
-			
-			if RR_Name_Array[Roll] ~= nil and RR_ItemLink == nil then
-				SendChatMessage(">>> " .. RR_Name_Array[Roll] .. " " .. RAIDROLL_LOCALE["Wins"] .. " <<<", rr_AnnounceType1)
-			end
-			
-			if RR_Name_Array[Roll] ~= nil and RR_ItemLink ~= nil then
-				SendChatMessage(">>> " .. RR_Name_Array[Roll] .. " " .. RAIDROLL_LOCALE["Wins"] .. " <<<", rr_AnnounceType1)
-			end
-			
-			RR_Has_Rolled  = false
-		end
-	end
-	
-	-- update scrollbar
-	if MaxPlayers[rr_CurrentRollID] and MaxPlayers[rr_CurrentRollID] >= 5 then
-		RaidRoll_MaxNumber = MaxPlayers[rr_CurrentRollID] - 4
-		RaidRoll_MaxNumber_Slider = RaidRoll_MaxNumber
-		if rr_CurrentRollID > 0 and RaidRoll_MaxNumber > 1 then RaidRoll_MaxNumber_Slider = RaidRoll_MaxNumber - 1 end
-		RaidRoll_Slider:SetMinMaxValues(1, RaidRoll_MaxNumber_Slider)
-	end
 end
 
-function RR_FindRollNumbers(msg, Start, Mid, End)
-	local Roll, Low, High
-
-	Low = tonumber(string.sub(msg, Start + 1, Mid - 1))
-	High =  tonumber(string.sub(msg, Mid + 1, End - 1))
-
-	--zhCN code
-	if GetLocale() == "zhCN" then
-		Low = tonumber(string.sub(msg, Start + 3, Mid - 1))
-		High = tonumber(string.sub(msg, Mid + 1, End - 1))
+local function RollPattern(format)
+	local pattern, order, cursor = "^", {}, 1
+	local function Escape(text)
+		return (text:gsub("([%^%$%(%)%%%.%[%]%*%+%-%?])", "%%%1"))
 	end
-	
-	local digits = 0
-	
-	-- how many digits are before the brackets?
-	for i = 1, 7 do
-		if tonumber(string.sub(msg, Start - i, Start - i)) ~= nil or i == 1 then
-			digits = digits + 1
-		end
+	for first, position, kind, after in format:gmatch("()%%(%d*)%$?([sd])()") do
+		pattern = pattern .. Escape(format:sub(cursor, first - 1)) .. (kind == "s" and "(.+)" or "(%d+)")
+		order[#order + 1] = tonumber(position) or #order + 1
+		cursor = after
 	end
-	
-	Roll =  tonumber(string.sub(msg, Start - digits, Start - 1))
-
-	return Roll, Low, High
+	return pattern .. Escape(format:sub(cursor)) .. "$", order
 end
 
--- RR_FindName("abcdefgh95(1-100)")
-
-function RR_FindName(msg)
-	local Name, Start
-
-	if GetLocale() ~= "zhTW" then
-		Name = strsplit(" ", msg, 2)
-	else
-		Start = string.find(msg, "擲出")
-		--Start = string.find(msg, "%srolls")
-		Name = string.sub(msg, 0, Start - 1)
-		
-		if RaidRoll_DB["debug"] == true then RR_Test("Message 1 - " .. Name) end
-	end
-	
-	--zhCN code
-	if GetLocale() == "zhCN" then
-		Start = string.find(msg, "掷出")
-		--Start = string.find(msg, "%srolls")
-		Name = string.sub(msg, 0, Start - 1)
-		if RaidRoll_DB["debug"] == true then RR_Test("Message 1 - " .. Name) end
-	end
-	
-	return Name
-end
+local rollPattern, rollOrder = RollPattern(RANDOM_ROLL_RESULT)
 
 function RR_RollHandler(msg)
-	local Start, End, Mid
-	local Name, Roll, Low, High
-	
-	-- musou rolls 99 (1-100)
-	-- Killerpet wrfelt. Ergebnis: 1 (1-100)
-	
-	if msg ~= nil then 
-		if string.find(msg, "%(") ~= nil then
-			if string.find(msg, "%)") ~= nil then
-				if string.find(msg, "%-") ~= nil then
-					
-					Start = string.find(msg, "%(")
-					End = string.find(msg, "%)")
-					Mid = string.find(msg, "%-")
-					
-					if Start < End  and Start < Mid and Mid < End then
-						
-						Roll, Low, High = RR_FindRollNumbers(msg, Start, Mid, End)
-						Name = RR_FindName(msg)
-						
-						if RaidRoll_DB["debug"] == true then 
-							RR_Test("Roll Handler")	
-							RR_Test(Name)		
-							RR_Test(Roll)			
-							RR_Test(Low)		
-							RR_Test(High)		
-						end
-						
-						return Name, Roll, Low, High
-					end
-				end
-			end
-		end
-
-		--zhCN code
-		if GetLocale() == "zhCN" then
-			if string.find(msg, "%（") ~= nil then
-				if string.find(msg, "%）") ~= nil then
-					if string.find(msg, "%-") ~= nil then
-					
-						Start = string.find(msg, "%（")
-						End = string.find(msg, "%）")
-						Mid = string.find(msg, "%-")
-										
-						if Start < End  and Start < Mid and Mid < End then
-						
-							Roll, Low, High = RR_FindRollNumbers(msg, Start, Mid, End)
-							Name = RR_FindName(msg)
-						
-							if RaidRoll_DB["debug"] == true then 
-								RR_Test("Roll Handler")	
-								RR_Test(Name)		
-								RR_Test(Roll)			
-								RR_Test(Low)		
-								RR_Test(High)		
-							end
-						
-							return Name, Roll, Low, High
-						end
-					end
-				end
-			end
-		end
-	end
+	if type(msg) ~= "string" then return end
+	local fields = {}
+	for i, value in ipairs({msg:match(rollPattern)}) do fields[rollOrder[i]] = value end
+	local name, roll, low, high = fields[1], tonumber(fields[2]), tonumber(fields[3]), tonumber(fields[4])
+	if not name or not roll or not low or not high or roll < low or roll > high then return end
+	name = name:match("|Hplayer:([^:|]+)") or name
+	return Ambiguate(name, "none"), roll, low, high
 end
 
 -- PlayerRoll = the roll performed 
@@ -982,328 +669,79 @@ end
 -- rr_rollID = the id of the list
 -- rr_FirstRoll = was it this persons first roll? (true / false)
 -- rr_AddedPlayer = if we added a player this is true, otherwise it is false (for re-sorting)
-function rr_RollSort(rr_rollID, PlayerRoll, PlayerName, rr_AddedPlayer, rr_FirstRoll, RR_LegitRoll, LowHigh)
-
-	--RR_Test("www"..LowHigh)
-
-	local temp
-
-	--if rr_rollID == nil then rr_rollID = rr_CurrentRollID end 
-
-	if rr_AddedPlayer == true then
-		
-	-- Checks for the variables that are passed to make sure no nil values are passed
-		if rr_FirstRoll ==   nil then 	rr_FirstRoll = false   end	-- Was this their first roll?
-		if rr_GuildRank ==   nil then 	rr_GuildRank = ""      end	-- What was their Guild Rank?
-		if rr_AddedPlayer == nil then 	rr_AddedPlayer = false end	-- Are you adding more players to the list or just re-sorting? (SET THIS TO DEFAULT FALSE)
-		if RR_LegitRoll == 	nil then 	RR_LegitRoll = false   end	-- Is it a 1-100 roll?
-		if LowHigh == 		nil then 	LowHigh = "(1-100)"   end	-- Is it a 1-100 roll?
-
-		-- If this is the first time that it is called then set the max rollers value to zero
-		if MaxPlayers[rr_rollID] == nil then MaxPlayers[rr_rollID] = 0 end
-		
-		-- If you are to add a player then increment the value
-		if rr_AddedPlayer == true then MaxPlayers[rr_rollID] = MaxPlayers[rr_rollID] + 1 end
-		
-		-- If there are less than 5 rollers then set the value to 5 (to avoid bugs)
-		if MaxPlayers[rr_rollID] < 5 then
-			MaxPlayersValue = 5
-		else
-			MaxPlayersValue = MaxPlayers[rr_rollID]
-		end
-		
-		if RR_RollData[rr_rollID] == nil then 
-			RR_RollData[rr_rollID] = {} 
-		end
-		
-		if RR_RollData[rr_rollID][MaxPlayersValue] == nil then 
-			RR_RollData[rr_rollID][MaxPlayersValue] = {}
-			
-			RR_RollData[rr_rollID][MaxPlayersValue]["LowHigh"] = "" 
-			RR_RollData[rr_rollID][MaxPlayersValue]["EPGPValues"] = ""
-		end
-		
-		-- Making the variable to an array
-		if RollerName[rr_rollID] == nil then RollerName[rr_rollID] = {} end
-		if RollerRoll[rr_rollID] == nil then RollerRoll[rr_rollID] = {} end
-		if RollerFirst[rr_rollID] == nil then RollerFirst[rr_rollID] = {} end
-		if RollerRank[rr_rollID] == nil then RollerRank[rr_rollID] = {} end
-		if RollerRankIndex[rr_rollID] == nil then RollerRankIndex[rr_rollID] = {} end
-		if HasRolled[rr_rollID] == nil then HasRolled[rr_rollID] = {} end		
-		if Roll_Number[rr_rollID] == nil then Roll_Number[rr_rollID] = {} end		
-		if RaidRoll_LegitRoll[rr_rollID] == nil then RaidRoll_LegitRoll[rr_rollID] = {} end	
-		if RollerColor[rr_rollID]  == nil then RollerColor[rr_rollID]  = {}  end
-		if RR_EPGPAboveThreshold[rr_rollID] == nil then RR_EPGPAboveThreshold[rr_rollID] = {} end
-		if RR_EPGP_PRValue[rr_rollID] == nil then RR_EPGP_PRValue[rr_rollID] = {} end
-		
-		if HasRolled[rr_rollID][PlayerName] == nil then
-			HasRolled[rr_rollID][PlayerName] = 1
-		else
-			HasRolled[rr_rollID][PlayerName] = HasRolled[rr_rollID][PlayerName] + 1
-		end
-		
-		Roll_Number[rr_rollID][MaxPlayersValue] = HasRolled[rr_rollID][PlayerName]
-		
-	-- Filling in the blank values with dummies
-		for i = 1, MaxPlayersValue - 1 do
-			if RollerName[rr_rollID][i]  == nil then RollerName[rr_rollID][i]  = "" end
-			if RollerRoll[rr_rollID][i]  == nil then RollerRoll[rr_rollID][i]  = 0  end
-			if RollerFirst[rr_rollID][i] == nil then RollerFirst[rr_rollID][i] = false end
-			if RollerRank[rr_rollID][i]  == nil then RollerRank[rr_rollID][i]  = "" end
-			if RollerRankIndex[rr_rollID][i]  == nil then RollerRankIndex[rr_rollID][i]  = 11 end
-			if RaidRoll_LegitRoll[rr_rollID][i]  == nil then RaidRoll_LegitRoll[rr_rollID][i]  = false end
-			if RollerColor[rr_rollID][i]  == nil then RollerColor[rr_rollID][i]  = ""  end
-			if RR_EPGPAboveThreshold[rr_rollID][i] == nil then RR_EPGPAboveThreshold[rr_rollID][i] = false end
-			if RR_EPGP_PRValue[rr_rollID][i] == nil then RR_EPGP_PRValue[rr_rollID][i] = 0 end
-		end
-		
-	-- Getting and filling in the name colors
-		if RaidRoll_DBPC[UnitName("player")]["RR_ShowClassColors"] == true then
-			if GetNumRaidMembers() ~= 0 then
-			-- we are in a raid
-				for i = 1, 40 do
-					local name, rank, subgroup, level, class, fileName = GetRaidRosterInfo(i)
-					-- fileName
-					-- 	String - The system representation of the character's class; always in english, always fully capitalized.
-					if PlayerName ~= nil and name ~= nil then
-						if strupper(PlayerName) == strupper(name) then
-							RollerColor[rr_rollID][MaxPlayersValue] =  RR_GetClassColor(fileName)
-							
-							if RaidRoll_DB["debug"] == true then RR_Test("Color " .. RollerColor[rr_rollID][MaxPlayersValue] .. fileName) end
-						end
-					end
-				end
-			else
-				for i = 1, 5 do
-					--[[
-					if i==1 then 
-						name = UnitName("player")
-						guid = UnitGUID("player")
-						DEFAULT_CHAT_FRAME:AddMessage(guid)
-						locClass, engClass, locRace, engRace, gender = GetPlayerInfoByGUID(guid)
-						-- engClass 
-						-- 	String - Class of the character in question (in English) 
-						if RaidRoll_DB["debug"] == true then if engClass ~= nil then RR_Test(name .. engClass) end end
-					else
-						name = UnitName("party" .. i-1)
-						guid = UnitGUID("party" .. i-1)
-						if guid ~= nil then
-							locClass, engClass, locRace, engRace, gender = GetPlayerInfoByGUID(guid)
-						else
-							engClass = ""
-						end
-						if RaidRoll_DB["debug"] == true then if name ~= nil then RR_Test(name .. engClass) end end
-					end
-					--]]
-
-					--zhCN code
-					local name, guid, locClass, locRace, engClass, engRace, gender
-					if (GetLocale() == "zhCN") then
-						name = UnitName("party" .. i)
-						engClass = select(2, UnitClass("party" .. i))
-					else
-						if i == 1 then 
-							name = UnitName("player")
-							guid = UnitGUID("player")
-							--DEFAULT_CHAT_FRAME:AddMessage(guid)
-							locClass, engClass, locRace, engRace, gender = GetPlayerInfoByGUID(guid)
-							-- engClass 
-							-- 	String - Class of the character in question (in English) 
-							--if RaidRoll_DB["debug"] == true then if engClass ~= nil then RR_Test(name .. engClass) end end
-						else
-							name = UnitName("party" .. i - 1)
-							guid = UnitGUID("party" .. i - 1)
-							if guid ~= nil then
-								locClass, engClass, locRace, engRace, gender = GetPlayerInfoByGUID(guid)
-							else
-								engClass = ""
-							end
-							--if RaidRoll_DB["debug"] == true then if name ~= nil then RR_Test(name .. engClass) end end
-						end
-					end
-					
-					if PlayerName ~= nil and name ~= nil then
-						--if RaidRoll_DB["debug"] == true then RR_Test("RROL539 " .. PlayerName .. " - " .. name) end
-						if strupper(PlayerName) == strupper(name) then
-							if engClass ~= nil then
-								RollerColor[rr_rollID][MaxPlayersValue] =  RR_GetClassColor(engClass)
-								--if RaidRoll_DB["debug"] == true then RR_Test("Color " .. RollerColor[rr_rollID][MaxPlayersValue] .. engClass) end
-							end
-						end
-					end
-				end
-			end
-		end
-		
-	-- Setting the players name, roll, guild rank and roll status to the current max players value
-		if rr_AddedPlayer == true then
-			RollerName[rr_rollID][MaxPlayersValue] = PlayerName
-			RollerRoll[rr_rollID][MaxPlayersValue] = tonumber(PlayerRoll)
-			
-			RollerFirst[rr_rollID][MaxPlayersValue] = rr_FirstRoll
-			
-			local PR, AboveThreshold, EP, GP = RR_GetEPGPCharacterData(PlayerName)
-			
-			RR_EPGPAboveThreshold[rr_rollID][MaxPlayersValue] = AboveThreshold
-			RR_EPGP_PRValue[rr_rollID][MaxPlayersValue] = PR
-			
-			RR_RollData[rr_rollID][MaxPlayersValue]["LowHigh"] = LowHigh
-			RR_RollData[rr_rollID][MaxPlayersValue]["EPGPValues"] = "EP: " .. EP .. " GP: " .. GP
-			
-			--CODE CHANGED DRKNEZSZ
-			if RaidRoll_DBPC[UnitName("player")]["RR_EPGP_Enabled"] == true then
-				if PlayerName ~= "" then
-					local message = PlayerName.." has Prio: ".. PR
-					if GetNumRaidMembers() ~= 0 then
-						SendChatMessage(message, "Raid"); 
-					else
-						SendChatMessage(message, "Party"); 
-					end
-				end
-			end
-			--END OF CODE CHANGED
-			
-		-- Default rank and rank id values (will be overwritten if the person is in the guild
-			RollerRank[rr_rollID][MaxPlayersValue] = ""
-			RollerRankIndex[rr_rollID][MaxPlayersValue] = 10
-			
-			RaidRoll_LegitRoll[rr_rollID][MaxPlayersValue] = RR_LegitRoll
-			
-		-- scan the guild info for the person 
-			for i = 1, GetNumGuildMembers() do
-				local name, rank, rankIndex = GetGuildRosterInfo(i)
-			
-			-- If a match is found set the rank and rankindex 
-				if PlayerName == name then
-					RollerRank[rr_rollID][MaxPlayersValue] = rank
-					RollerRankIndex[rr_rollID][MaxPlayersValue] = rankIndex
-				end
-			end		
-			
-		-- Debugging, lists the name, guild rank, and guild rank id of the player (Rank ID starts at 0)
-			if RaidRoll_DB["debug"] == true then RR_Test(RollerName[rr_rollID][MaxPlayersValue] .. " " .. RollerRank[rr_rollID][MaxPlayersValue] .. " " .. RollerRankIndex[rr_rollID][MaxPlayersValue]) end
-		end	
-		
-	--Debugging values 
-		--[[
-		RollerRoll[rr_rollID][1] = 2
-		RollerRoll[rr_rollID][2] = 4
-		RollerRoll[rr_rollID][3] = 5
-		RollerRoll[rr_rollID][4] = 1
-		RollerRoll[rr_rollID][5] = 9
-		--]]
+local function Precedes(id, a, b, options)
+	if not options.RR_Accept_All_Rolls and RaidRoll_LegitRoll[id][a] ~= RaidRoll_LegitRoll[id][b] then
+		return RaidRoll_LegitRoll[id][a]
 	end
-		
-	if MaxPlayersValue ~= nil then
-		
-		for i = 1, MaxPlayersValue do
-			--RR_Test(i)	-- Debugging, shows the ''i'' value
-			for j = 1, MaxPlayersValue - 1 do
-				--RR_Test(j) 	-- Debugging, shows the ''j'' value
-				if RollerRoll[rr_rollID] ~= nil then
-					if RollerRoll[rr_rollID][j + 1] ~= nil then
-						if RollerRoll[rr_rollID][j + 1] > RollerRoll[rr_rollID][j] then
-							RaidRoll_Flip(rr_rollID, j)
-						end
-					end
-				end
-			end
+	if not options.RR_AllowExtraRolls and RollerFirst[id][a] ~= RollerFirst[id][b] then
+		return RollerFirst[id][a]
+	end
+	if options.RR_RankPriority then
+		local ranks = RaidRoll_DB["Rank Priority"]
+		local left = ranks[RollerRankIndex[id][a] + 1] or 0
+		local right = ranks[RollerRankIndex[id][b] + 1] or 0
+		if left ~= right then return left > right end
+	end
+	if RR_EPGPHasLoaded and options.RR_EPGP_Enabled then
+		if options.RR_EPGP_Priority and RR_EPGPAboveThreshold[id][a] ~= RR_EPGPAboveThreshold[id][b] then
+			return RR_EPGPAboveThreshold[id][a]
 		end
-		
-		if RaidRoll_DBPC[UnitName("player")]["RR_EPGP_Enabled"] == true then
-			for i = 1, MaxPlayersValue do
-				--RR_Test(i)	-- Debugging, shows the ''i'' value
-				for j = 1, MaxPlayersValue - 1 do
-					if RR_EPGP_PRValue[rr_rollID] ~= nil then
-						if RR_EPGP_PRValue[rr_rollID][j + 1] ~= nil then
-							if RR_EPGP_PRValue[rr_rollID][j + 1] > RR_EPGP_PRValue[rr_rollID][j] then
-								RaidRoll_Flip(rr_rollID, j)
-							end
-						end
-					end
-				end
-			end
-		end
-		
-		if RaidRoll_DBPC[UnitName("player")]["RR_EPGP_Enabled"] == true then
-			if RaidRoll_DBPC[UnitName("player")]["RR_EPGP_Priority"] == true then
-				for i = 1, MaxPlayersValue do
-					--RR_Test(i)	-- Debugging, shows the ''i'' value
-					for j = 1, MaxPlayersValue - 1 do
-						if RR_EPGPAboveThreshold[rr_rollID] ~= nil then
-							if RR_EPGPAboveThreshold[rr_rollID][j + 1] ~= nil then
-								if RR_EPGPAboveThreshold[rr_rollID][j + 1] == true and RR_EPGPAboveThreshold[rr_rollID][j] == false then
-									RaidRoll_Flip(rr_rollID, j)
-								end
-							end
-						end
-					end
-				end
-			end
-		end
-		
-		if RaidRoll_DBPC[UnitName("player")]["RR_RankPriority"] == true then
-			for i = 1, MaxPlayersValue do
-				--RR_Test(i)	-- Debugging, shows the ''i'' value
-				for j = 1, MaxPlayersValue - 1 do
-					--RR_Test(j) 	-- Debugging, shows the ''j'' value
-					--RR_Test("i=" .. i .. " j=" .. " " .. j .. RollerRankIndex[rr_rollID][j+1] .. "/" .. RollerRankIndex[rr_rollID][j])
-					if RollerRankIndex[rr_rollID] ~= nil then
-						if RollerRankIndex[rr_rollID][j + 1] ~= nil then
-							if RaidRoll_DB["Rank Priority"][RollerRankIndex[rr_rollID][j + 1] + 1] > RaidRoll_DB["Rank Priority"][RollerRankIndex[rr_rollID][j] + 1] then
-								RaidRoll_Flip(rr_rollID, j)
-							end
-						end
-					end
-				end
-			end
-		end
-		
-		if RaidRoll_DBPC[UnitName("player")]["RR_AllowExtraRolls"] == false then
-			for i = 1, MaxPlayersValue do
-				--RR_Test(i)	-- Debugging, shows the ''i'' value
-				for j = 1, MaxPlayersValue - 1 do
-					--RR_Test(j) 	-- Debugging, shows the ''j'' value
-					--RR_Test("i=" .. i .. " j=" .. j .. " " .. RollerRankIndex[rr_rollID][j+1] .. "/" .. RollerRankIndex[rr_rollID][j])
-					if RollerFirst[rr_rollID][j + 1] ~= nil then
-						if RollerFirst[rr_rollID][j + 1] == true and RollerFirst[rr_rollID][j] == false then
-							RaidRoll_Flip(rr_rollID, j)
-						end
-					end
-				end
-			end
-		end
+		local left, right = RR_RollData[id][a].priority, RR_RollData[id][b].priority
+		if left ~= right then return left > right end
+	end
+	return RollerRoll[id][a] > RollerRoll[id][b]
+end
 
-		if RaidRoll_DBPC[UnitName("player")]["RR_Accept_All_Rolls"] == false then
-			for i = 1, MaxPlayersValue do
-				--RR_Test(i)	-- Debugging, shows the ''i'' value
-				for j = 1, MaxPlayersValue - 1 do
-					--RR_Test(j) 	-- Debugging, shows the ''j'' value
-					--RR_Test("i=" .. i .. " j=" .. j .. " " .. RollerRankIndex[rr_rollID][j+1] .. "/" .. RollerRankIndex[rr_rollID][j])
-					if RaidRoll_LegitRoll[rr_rollID] ~= nil then
-						if RaidRoll_LegitRoll[rr_rollID][j + 1] ~= nil then
-							if RaidRoll_LegitRoll[rr_rollID][j + 1] == true and RaidRoll_LegitRoll[rr_rollID][j] == false then
-								RaidRoll_Flip(rr_rollID, j)
-							end
-						end
-					end
-				end
-			end
-		end
+local function RefreshRollPriority(id, index)
+	local name = RollerName[id][index]
+	local member = RR_GuildMember(name)
+	RollerRank[id][index] = member and member.rank or ""
+	RollerRankIndex[id][index] = member and member.index or 10
+	local pr, eligible, ep, gp = RR_GetEPGPCharacterData(name)
+	RR_EPGPAboveThreshold[id][index], RR_EPGP_PRValue[id][index] = eligible, math.ceil(pr * 100) / 100
+	local data = RR_RollData[id][index]
+	data.EPGPValues = "EP: " .. ep .. " GP: " .. gp
+	data.priority = pr
+end
 
-		--Debugging, lists all the raid rolls
-		--[[
-		RR_Test("Listing Results")
-		for i=1,41 do
-			RR_Test(RollerName[rr_rollID][i])
-			RR_Test(RollerRoll[rr_rollID][i])
+function rr_RollSort(id, roll, name, adding, first, standard, range)
+	local options = RaidRoll_DBPC[UnitName("player")]
+	if not MaxPlayers[id] then
+		if not adding then return end
+		MaxPlayers[id] = 0
+		for _, column in ipairs({RollerName, RollerRoll, RollerFirst, RollerRank, RollerRankIndex, HasRolled,
+			Roll_Number, RaidRoll_LegitRoll, RollerColor, RR_EPGPAboveThreshold, RR_EPGP_PRValue, RR_RollData}) do
+			column[id] = {}
 		end
-		--]]
-		
-		if rr_CurrentRollID == rr_rollID then
-				RR_Display(rr_rollID)
+		for i = 1, 5 do
+			RollerName[id][i], RollerRoll[id][i], RollerFirst[id][i] = "", 0, false
+			RollerRank[id][i], RollerRankIndex[id][i], Roll_Number[id][i] = "", 11, 0
+			RaidRoll_LegitRoll[id][i], RollerColor[id][i] = false, ""
+			RR_EPGPAboveThreshold[id][i], RR_EPGP_PRValue[id][i] = false, 0
 		end
 	end
+	if adding and name and name ~= "" then
+		local index = MaxPlayers[id] + 1
+		MaxPlayers[id] = index
+		HasRolled[id][name] = (HasRolled[id][name] or 0) + 1
+		Roll_Number[id][index] = HasRolled[id][name]
+		RollerName[id][index], RollerRoll[id][index] = name, tonumber(roll) or 0
+		RollerFirst[id][index], RaidRoll_LegitRoll[id][index] = not not first, not not standard
+		local class = options.RR_ShowClassColors and RollClass(name)
+		RollerColor[id][index] = class and RR_GetClassColor(class) or ""
+		RR_RollData[id][index] = {LowHigh = range or "(1-100)"}
+		RefreshRollPriority(id, index)
+	elseif not adding and id == rr_rollID and time() < RR_Timestamp + 60 then
+		for i = 1, MaxPlayers[id] do RefreshRollPriority(id, i) end
+	end
+	for i = 2, MaxPlayers[id] do
+		local j = i
+		while j > 1 and Precedes(id, j, j - 1, options) do
+			RaidRoll_Flip(id, j - 1)
+			j = j - 1
+		end
+	end
+	if rr_CurrentRollID == id then RR_Display(id) end
 end
 
 function RaidRoll_Flip(rr_rollID, j)
@@ -1355,11 +793,21 @@ function RaidRoll_Flip(rr_rollID, j)
 	RR_EPGP_PRValue[rr_rollID][j] = temp
 end
 
+local function RefreshRollTimer(frame)
+	local now = time()
+	if frame.lastRollUpdate == now then return end
+	if not RR_RollCountdown and not RR_Doing_a_New_Roll and frame.lastRollUpdate >= RR_Timestamp + 60 then return end
+	RR_Update_Name_Frame(rr_CurrentRollID)
+end
+
 function RR_Update_Name_Frame(RR_DisplayID)
+	local options = RaidRoll_DBPC[UnitName("player")]
+	local announce = IsInGroup() and (RR_AnnounceCountdowns or
+		(options.RR_Roll_Tracking_Enabled and options.RR_RollCheckBox_Auto_Announce and RR_CanAnnounce()))
 
 	-- This allows auto-reporting of 10 and 5 seconds left
-	if time() < RR_Timestamp + 48 then
-		if RaidRoll_DBPC[UnitName("player")]["RR_RollCheckBox_Auto_Announce"] == true then
+	if not RR_Doing_a_New_Roll and time() < RR_Timestamp + 48 then
+		if announce then
 			if RR_RollCountdown ~= true then
 				RR_RollCountdown = true
 				RR_HasAnnounced_10_Sec = false
@@ -1413,46 +861,34 @@ function RR_Update_Name_Frame(RR_DisplayID)
 	if RR_RollCountdown == true then
 		
 	-- What channel to announce it in?
-		if GetNumRaidMembers() ~= 0 then
-		-- raid
-			rr_AnnounceType = "RAID"
-		elseif GetNumPartyMembers() > 0 then
-		-- party
-			rr_AnnounceType = "PARTY"
-		else
-		-- say
-			rr_AnnounceType = "SAY"
-		end
+		rr_AnnounceType = RR_GroupChannel()
 		
-		if RR_HasAnnounced_10_Sec == false and time() > RR_Timestamp + 49 then
+		if RR_HasAnnounced_10_Sec == false and time() < RR_Timestamp + 55 and time() > RR_Timestamp + 49 then
 			RR_HasAnnounced_10_Sec = true
-			if RaidRoll_DBPC[UnitName("player")]["RR_RollCheckBox_Auto_Announce"] == true or RR_AnnounceCountdowns == true then
+			if announce then
 				SendChatMessage(RAIDROLL_LOCALE["Rolling_Ends_in_10_Sec"], rr_AnnounceType)
 			end
 		end
 		
-		if RR_HasAnnounced_5_Sec == false and time() > RR_Timestamp + 54 then
+		if RR_HasAnnounced_5_Sec == false and time() < RR_Timestamp + 60 and time() > RR_Timestamp + 54 then
 			RR_HasAnnounced_5_Sec = true
-			if RaidRoll_DBPC[UnitName("player")]["RR_RollCheckBox_Auto_Announce"] == true or RR_AnnounceCountdowns == true then
+			if announce then
 				SendChatMessage(RAIDROLL_LOCALE["Rolling_Ends_in_5_Sec"], rr_AnnounceType)
 			end
 		end
 		
 		-- Announce the winner when the time runs out
-		if time() > RR_Timestamp + 60 then
+		if time() >= RR_Timestamp + 60 then
 			
 			if RR_RollCountdown == true then
-				if RaidRoll_DBPC[UnitName("player")]["RR_RollCheckBox_Auto_Announce"] == true or RR_AnnounceCountdowns == true then
+				if announce then
 				
 					local Winner, Roll, EPGP = RR_FindWinner(rr_rollID)
                     local Winner_Message
 					
 					if Winner  ~= "" then
-						if GetLocale() ~= "zhTW" and GetLocale() ~= "ruRU" and GetLocale() ~= "zhCN" then
-							Winner = string.upper(string.sub(Winner, 1, 1)) .. string.lower(string.sub(Winner, 2))
-						end
 						
-						if RaidRoll_DBPC[UnitName("player")]["RR_EPGP_Enabled"] ==  true then
+						if RR_EPGPHasLoaded and RaidRoll_DBPC[UnitName("player")].RR_EPGP_Enabled then
 							if rr_Item[rr_rollID] == "ID #" .. rr_rollID then
 								Winner_Message = string.format(RAIDROLL_LOCALE["won_PR_value"], Winner, EPGP)
 							else
@@ -1471,7 +907,7 @@ function RR_Update_Name_Frame(RR_DisplayID)
 					
 					SendChatMessage(Winner_Message, rr_AnnounceType)
 					
-					if RR_RollCheckBox_GuildAnnounce:GetChecked() then
+					if IsInGuild() and RR_RollCheckBox_GuildAnnounce:GetChecked() then
 						if RR_RollCheckBox_GuildAnnounce_Officer:GetChecked() then
 							SendChatMessage(Winner_Message, "OFFICER")
 						else
@@ -1510,83 +946,50 @@ function RR_Update_Name_Frame(RR_DisplayID)
 	--	RR_RollFrame:SetWidth(185)
 	--end
 	
-	if not _RR then 
-		RR_NAME_FRAME:SetScript("OnUpdate", function()
-			if _RR > 0 and GetTime() >= _RR then _RR = 0 RR_Update_Name_Frame(l_RR_DisplayID) end
-		end)
-	end 
-
-	_RR = GetTime()
+	if not RR_NAME_FRAME.lastRollUpdate then
+		RR_NAME_FRAME:SetScript("OnUpdate", RefreshRollTimer)
+	end
+	RR_NAME_FRAME.lastRollUpdate = time()
 end
 
 function RR_FindWinner(rollID)
-	-- Find the highest roller/PR non-ignored person
-	local Winner = ""
-	local Roll = 0
-	local EPGP = 0
-	
-	if MaxPlayers ~= nil then
-		if MaxPlayers[rollID] ~= nil then
-			for i = 1, MaxPlayers[rollID] do
-				local j = MaxPlayers[rollID] - i + 1
-				
-				local Name_low = string.lower(RollerName[rollID][j])
-				
-				--if RaidRoll_DB["debug"] == true then RR_Test(j .. ": " .. Name_low) end
-				
-				
-				if 	(RaidRoll_LegitRoll[rollID][j] == false and RaidRoll_DBPC[UnitName("player")]["RR_Accept_All_Rolls"] == false) or 
-					(RaidRoll_DBPC[UnitName("player")]["RR_AllowExtraRolls"] == false and RollerFirst[rollID][j] == false) or
-					RR_IgnoredList[rollID][Name_low] == true	then
-					
-					--if RaidRoll_DB["debug"] == true then RR_Test(Name_low .. " ignored. Moving on") end
-				else
-					Winner = Name_low
-					EPGP = RR_EPGP_PRValue[rollID][j]
-					Roll = RollerRoll[rollID][j]
-					
-					--if RaidRoll_DB["debug"] == true then
-					--	RR_Test("Setting winner to: "..Name_low)
-					--	RR_Test("EPGP Value: " .. EPGP)
-					--	RR_Test("Roll Value: " .. Roll)
-					--end
-				end
-			end
+	local options = RaidRoll_DBPC[UnitName("player")]
+	if IsInGuild() and not next(guildRoster) and (options.RR_RankPriority
+		or (RR_EPGPHasLoaded and options.RR_EPGP_Enabled and CanViewOfficerNote())) then
+		return "", 0, 0
+	end
+	local ignored = RR_IgnoredList and RR_IgnoredList[rollID]
+	local members = CurrentGroupMembers()
+	local best
+	for i = 1, MaxPlayers and MaxPlayers[rollID] or 0 do
+		local name = RollerName[rollID][i]
+		if name and name ~= "" and (not members or members[strlower(name)])
+			and not (ignored and ignored[string.lower(name)])
+			and (options.RR_Accept_All_Rolls or RaidRoll_LegitRoll[rollID][i])
+			and (options.RR_AllowExtraRolls or RollerFirst[rollID][i])
+			and (not best or Precedes(rollID, i, best, options)) then
+			best = i
 		end
 	end
-	
-	if RaidRoll_DB["debug3"] == true then 
-		RR_Test("--- RR_FindWinner Debug Messages: ---") 
-		RR_Test("1.." .. RollerName[rollID][1]) 
-		RR_Test("2.." .. string.lower(RollerName[rollID][1]))
-		RR_Test("3.." .. string.upper(RollerName[rollID][1]))
-		RR_Test("4.." .. Winner) 
-		RR_Test("5.." .. " " .. Winner)
-		RR_Test("--- --- ---") 
-	end
-	
-	--if GetLocale() == "ruRU" then
-	--	return " " .. Winner,Roll,EPGP	-- #2
-	--else
-		return Winner, Roll, EPGP	-- #4
-	--end
+	if not best then return "", 0, 0 end
+	return RollerName[rollID][best], RollerRoll[rollID][best], RR_EPGP_PRValue[rollID][best]
 end
 
 function RR_Display(RR_DisplayID)
 
 	RR_HasDisplayedAlready = true
+	if l_RR_DisplayID ~= RR_DisplayID then RR_ScrollOffset = 0 end
+	local limit = math.max(1, (MaxPlayers[RR_DisplayID] or 0) - 4)
+	RR_ScrollOffset = math.max(0, math.min(RR_ScrollOffset, limit - 1))
+	RaidRoll_Slider:SetMinMaxValues(1, limit)
+	if RaidRoll_Slider:GetValue() ~= RR_ScrollOffset + 1 then RaidRoll_Slider:SetValue(RR_ScrollOffset + 1) end
 
 	l_RR_DisplayID = RR_DisplayID
 
 	if RollerGroup[l_RR_DisplayID] == nil then RollerGroup[l_RR_DisplayID] = {} end
 
 	--- If the current roll is the latest rol it shows a 60 second countdown
-	if time() < RR_Timestamp + 60 and rr_rollID == rr_CurrentRollID then
-		_G["RR_Itemname"]:SetText("(" .. 60 - time() + RR_Timestamp .. ") " .. rr_Item[l_RR_DisplayID])
-		RR_Update_Name_Frame(l_RR_DisplayID)
-	else
-		_G["RR_Itemname"]:SetText(rr_Item[l_RR_DisplayID])
-	end
+	RR_Update_Name_Frame(l_RR_DisplayID)
 	
 	if RollerFirst[RR_DisplayID] ~= nil and RollerFirst[RR_DisplayID][1] ~= nil then
 		for i = 1, 5 do
@@ -1603,15 +1006,12 @@ function RR_Display(RR_DisplayID)
 				color = "|cFFFF0000|r"
 			end
 			
-			if RaidRoll_DBPC[UnitName("player")] == nil then RaidRoll_DBPC[UnitName("player")] = {} end
-			if RaidRoll_DBPC[UnitName("player")]["RR_NameMark"] == nil then RaidRoll_DBPC[UnitName("player")]["RR_NameMark"] = {} end
-			if RaidRoll_DBPC[UnitName("player")]["RR_NameMark"][strlower(RollerName[RR_DisplayID][i + RR_ScrollOffset])] == nil then RaidRoll_DBPC[UnitName("player")]["RR_NameMark"][strlower(RollerName[RR_DisplayID][i + RR_ScrollOffset])] = {} end
 			
 		-- Checks to see if the roll should be shown
 		-- RaidRoll_DBPC[UnitName("player")]["RR_Accept_All_Rolls"]
 		-- RaidRoll_LegitRoll
 		
-			if (RaidRoll_LegitRoll[RR_DisplayID][i + RR_ScrollOffset] == false and RaidRoll_DBPC[UnitName("player")]["RR_Accept_All_Rolls"] == false) or (RaidRoll_DBPC[UnitName("player")]["RR_AllowExtraRolls"] == false and RollerFirst[RR_DisplayID][i + RR_ScrollOffset] == false) then
+			if RollerName[RR_DisplayID][i + RR_ScrollOffset] == "" or (RaidRoll_LegitRoll[RR_DisplayID][i + RR_ScrollOffset] == false and RaidRoll_DBPC[UnitName("player")]["RR_Accept_All_Rolls"] == false) or (RaidRoll_DBPC[UnitName("player")]["RR_AllowExtraRolls"] == false and RollerFirst[RR_DisplayID][i + RR_ScrollOffset] == false) then
 				_G["RR_Roller" .. i]:SetText("")
 				_G["RR_Rolled" .. i]:SetText("")
 				_G["Raid_Roll_Rank_String" .. i]:SetText("")
@@ -1625,14 +1025,14 @@ function RR_Display(RR_DisplayID)
 				
 				if RR_IgnoredList[RR_DisplayID][Name_low] == true then
 					if (GetLocale() ~= "zhTW") then
-						_G["RR_Roller" .. i]:SetFont("Fonts\\FRIZQT__.TTF", 12, "THICKOUTLINE")
+						_G["RR_Roller" .. i]:SetFont(STANDARD_TEXT_FONT, 12, "THICKOUTLINE")
 					end
 					if (GetLocale() == "zhCN") then
 						_G["RR_Roller" .. i]:SetFont("Fonts\\ZYKai_T.TTF", 12, "THICKOUTLINE")
 					end
 				else
 					if (GetLocale() ~= "zhTW") then
-						_G["RR_Roller" .. i]:SetFont("Fonts\\FRIZQT__.TTF", 12)
+						_G["RR_Roller" .. i]:SetFont(STANDARD_TEXT_FONT, 12)
 					end
 					if (GetLocale() == "zhCN") then
 						_G["RR_Roller" .. i]:SetFont("Fonts\\ZYKai_T.TTF", 12)
@@ -1640,7 +1040,6 @@ function RR_Display(RR_DisplayID)
 				end
 				
 				if RollerName[RR_DisplayID][i + RR_ScrollOffset] then
-					if RaidRoll_DBPC[UnitName("player")]["RR_NameMark"][strlower(RollerName[RR_DisplayID][i + RR_ScrollOffset])] == nil then	RaidRoll_DBPC[UnitName("player")]["RR_NameMark"][strlower(RollerName[RR_DisplayID][i + RR_ScrollOffset])] = false end
 					
 					if RaidRoll_DBPC[UnitName("player")]["RR_NameMark"][strlower(RollerName[RR_DisplayID][i + RR_ScrollOffset])] == true then 
 						if RaidRoll_DBPC[UnitName("player")]["RR_PlayerIcon"] ~= nil then
@@ -1659,10 +1058,10 @@ function RR_Display(RR_DisplayID)
 					_G["RR_Roller" .. i]:SetText(color .. mark ..  RollerName[RR_DisplayID][i + RR_ScrollOffset])
 				end
 				
-				if RollerRoll[RR_DisplayID][i + RR_ScrollOffset] == 0 then
+				if RollerName[RR_DisplayID][i + RR_ScrollOffset] == "" then
 					_G["RR_Rolled" .. i]:SetText("")
 				else
-					if RaidRoll_DBPC[UnitName("player")]["RR_EPGP_Enabled"] == true then
+					if RR_EPGPHasLoaded and RaidRoll_DBPC[UnitName("player")].RR_EPGP_Enabled then
 						-- Display epgp values instead of rolls
 						RR_Rolled:SetText("PR")
 						if RR_EPGPAboveThreshold[RR_DisplayID][i + RR_ScrollOffset] ~= true then
@@ -1693,14 +1092,14 @@ function RR_Display(RR_DisplayID)
 					_G["Raid_Roll_Rank_String" .. i]:SetText(color .. "(" .. RollerRankIndex[RR_DisplayID][i + RR_ScrollOffset] .. ") " .. RollerRank[RR_DisplayID][i + RR_ScrollOffset])
 				end
 				
-				for j = 1, 40 do
-					local name, rank, subgroup, level, class, fileName, zone, online, isDead, role, isML = GetRaidRosterInfo(j)
-					
-					--RR_Test(j .. name .. subgroup)
-					
-					if name == RollerName[RR_DisplayID][i + RR_ScrollOffset] then
-						--RR_Test(i .. " " .. RollerName[RR_DisplayID][i+RR_ScrollOffset] .. " - " .. name)
-						RollerGroup[RR_DisplayID][i + RR_ScrollOffset] = subgroup
+				RollerGroup[RR_DisplayID][i + RR_ScrollOffset] = nil
+				if IsInRaid() then
+					for j = 1, GetNumGroupMembers() do
+						local name, _, group = GetRaidRosterInfo(j)
+						if name and Ambiguate(name, "none") == RollerName[RR_DisplayID][i + RR_ScrollOffset] then
+							RollerGroup[RR_DisplayID][i + RR_ScrollOffset] = group
+							break
+						end
 					end
 				end
 				
@@ -1747,69 +1146,40 @@ function RR_Command(cmd)
 	end
 
 	if cmd_s == "zone" then 
-		local RR_ZoneInfo = {}
-		local RR_NamesList = {}
-		local RR_NameAmount = 0
-		
-		for i = 1, 40 do
-			local name, rank, subgroup, level, class, fileName, zone, online, isDead, role, isML = GetRaidRosterInfo(i)
-			if name ~= nil then
-				--RR_Test("Name: " .. name .. " - Location: " .. zone)
-				RR_NameAmount = RR_NameAmount + 1
-				RR_NamesList[RR_NameAmount] = name
-				RR_ZoneInfo[name] = {}
-				RR_ZoneInfo[name]["Zone"] = zone
-			end			
-		end
-		
-		for i = 1, 40 do
-			local name, realm = UnitName("raid" .. i)
-			local inRange = CheckInteractDistance("raid" .. i, 1)
-			if name ~= nil then	
-				if inRange == nil then inRange = 0 end	
-				--RR_Test("Name: " .. name .. " - InRange: " .. inRange)
-				RR_ZoneInfo[name]["InRange"] = inRange
-			end			
-		end
-		
-		if RR_NameAmount > 0 then
-			local RR_DifferentZone = ""
-			local RR_OutOfRange = ""
-			
-			for i = 1, RR_NameAmount do
-				local name = RR_NamesList[i]
-				
-				if RR_ZoneInfo[name]["InRange"] ~= RR_ZoneInfo[UnitName("player")]["InRange"] then
-					if RR_ZoneInfo[name]["Zone"] ~= RR_ZoneInfo[UnitName("player")]["Zone"] then
-						-- Different Zone
-						if RR_DifferentZone == "" then
-							RR_DifferentZone = name
-						else
-							RR_DifferentZone = RR_DifferentZone .. ", " .. name
-						end
-					else
-						-- Same Zone > 28yd away
-						if RR_OutOfRange == "" then
-							RR_OutOfRange = name
-						else
-							RR_OutOfRange = RR_OutOfRange .. ", " .. name
-						end
-					end
+		if not IsInRaid() then return end
+		local members, other, distant = {}, {}, {}
+		local here
+		for i = 1, GetNumGroupMembers() do
+			local name, _, _, _, _, _, zone = GetRaidRosterInfo(i)
+			if name then
+				local unit = "raid" .. i
+				if UnitIsUnit(unit, "player") then
+					here = zone
+				elseif not CheckInteractDistance(unit, 1) then
+					members[#members + 1] = {name = Ambiguate(name, "none"), zone = zone}
 				end
 			end
-			
-			if RR_DifferentZone ~= "" then
-				SendChatMessage(RAIDROLL_LOCALE["Players_in_another_zone"] .. RR_DifferentZone, "RAID")
-			end
-			
-			if RR_OutOfRange ~= "" then
-				SendChatMessage(RAIDROLL_LOCALE["Players_28_yd_from_me"] .. RR_OutOfRange, "RAID")
-			end
-			
-			if RR_DifferentZone == "" and RR_OutOfRange == "" then
-				SendChatMessage(RAIDROLL_LOCALE["Everyone_is_here"] .. " /cheer", "RAID")
-			end
 		end
+		if not here then return end
+		for _, member in ipairs(members) do
+			local list = member.zone == here and distant or other
+			list[#list + 1] = member.name
+		end
+
+		local function report(prefix, names)
+			local line = ""
+			for _, name in ipairs(names) do
+				if line ~= "" and #prefix + #line + 2 + #name > 250 then
+					SendChatMessage(prefix .. line, RR_GroupChannel())
+					line = ""
+				end
+				line = line == "" and name or line .. ", " .. name
+			end
+			if line ~= "" then SendChatMessage(prefix .. line, RR_GroupChannel()) end
+		end
+		report(RAIDROLL_LOCALE["Players_in_another_zone"], other)
+		report(RAIDROLL_LOCALE["Players_28_yd_from_me"], distant)
+		if #members == 0 then SendChatMessage(RAIDROLL_LOCALE["Everyone_is_here"] .. " /cheer", RR_GroupChannel()) end
 		return
 	end
 
@@ -1922,6 +1292,7 @@ function RR_Command(cmd)
 			RR_Test("Raid Roll: Auto-Tracking Rolls Enabled")
 			RaidRoll_Catch_All:SetChecked(true)
 		end
+		RaidRoll_CheckButton_Update()
 		return
 	end	
 
@@ -1948,6 +1319,7 @@ function RR_Command(cmd)
 			RR_Test("Raid Roll: All rolls accepted")
 			RaidRoll_Allow_All:SetChecked(true)
 		end
+		RaidRoll_CheckButton_Update()
 		return
 	end
 	
@@ -2033,7 +1405,7 @@ if RaidRoll_DB["debug"] == true then if cmd == "" then RR_Test("Standard Raid Ro
 
 --Do a standard Raid roll
 	if cmd == "" then 
-		if GetNumRaidMembers() ~= 0 then 
+		if IsInRaid() then
 			if RaidRoll_DB["debug"] == true then  RR_Test("Raid Group detected. Doing a raid roll") end
 			RR_DoARaidRoll()
 		else
@@ -2067,7 +1439,7 @@ if RaidRoll_DB["debug"] == true then if cmd == "" then RR_Test("Standard Raid Ro
 --Do a  repeat Raid roll
 	if RR_Reroll == "re " or RR_Reroll_Long == "reroll" or cmd1 == "re" then
 		if RR_ItemLink ~= nil then 
-			if GetNumRaidMembers() ~= 0 then
+			if IsInRaid() then
 				if RaidRoll_DB["debug"] == true then  RR_Test("Raid Group detected. Doing a raid roll") end
 				RR_DoARaidRoll(RR_ItemLink, "ReRoll")
 			else
@@ -2075,7 +1447,7 @@ if RaidRoll_DB["debug"] == true then if cmd == "" then RR_Test("Standard Raid Ro
 				RR_DoAPartyRoll(RR_ItemLink, "ReRoll")
 			end
 		else
-			if GetNumRaidMembers() ~= 0 then
+			if IsInRaid() then
 				if RaidRoll_DB["debug"] == true then  RR_Test("Raid Group detected. Doing a raid roll") end
 				RR_DoARaidRoll(nil, "ReRoll")
 			else
@@ -2086,7 +1458,7 @@ if RaidRoll_DB["debug"] == true then if cmd == "" then RR_Test("Standard Raid Ro
 	else
 	--Do a  Raid roll and show the item being rolled for
 		if RR_ItemLink ~= nil then 
-			if GetNumRaidMembers() ~= 0 then
+			if IsInRaid() then
 				if RaidRoll_DB["debug"] == true then  RR_Test("Raid Group detected. Doing a raid roll") end
 				RR_DoARaidRoll(RR_ItemLink)
 			else
@@ -2099,7 +1471,10 @@ end
 
 
 function RR_Ignore(ID)
-	local Name = string.lower(RollerName[rr_CurrentRollID][tonumber(ID)])
+	local row = RollerName[rr_CurrentRollID]
+	local name = row and row[tonumber(ID)]
+	if not name or name == "" then return end
+	local Name = string.lower(name)
 	
 	if RaidRoll_DB["debug"] == true then RR_Test("ID # "..ID) end
 	
@@ -2119,174 +1494,55 @@ function RR_Ignore(ID)
 	RR_Display(rr_CurrentRollID)
 end
 
-function RR_DoARaidRoll(ItemLink, Type)
-
-	-- Set the number to the amout of people in the raid
-	RR_num = GetNumRaidMembers()
-	local num = RR_num
-
-	-- Clear the list of people in the raid
-	if RR_Name_Array == nil then 
-		RR_Name_Array = {}
-	end
-	
--- Setup announce types (if raid leader its raid warning, otherwise its raid chat)
-	rr_AnnounceType1 = "RAID"
-	if IsRaidLeader() ~= nil or IsRaidOfficer() ~= nil then
-		rr_AnnounceType2 = "RAID_WARNING"
-	else
-		rr_AnnounceType2 = "RAID"
-	end
-	
-	-- If the array is empty then we are not doing a reroll
-	if RR_Name_Array[1] == nil then
-		if RaidRoll_DB["debug"] == true then  RR_Test("Name array empty, we are not rerolling") end
-		Type = nil	
-	end
-
-	-- Output the list of people to raid chat if its not a reroll
-	if Type ~= "ReRoll" then
-		
-	-- Check if there is an item being rolled on
-		if ItemLink == nil then
-			SendChatMessage(RAIDROLL_LOCALE["Raid_Rolling"] .. " " .. RAIDROLL_LOCALE["ID_Name"] , rr_AnnounceType2)
-		else
-			SendChatMessage("<<" .. RAIDROLL_LOCALE["Raid_Rolling_for"] .. ItemLink .. " >> " .. RAIDROLL_LOCALE["ID_Name"] , rr_AnnounceType2)
-		end
-		
-	-- Add the members of the raid to the name array
-		for i = 1, GetNumRaidMembers() do
-			RR_Name_Array[i] = GetRaidRosterInfo(i)
-		end
-		
-        local i_mod
-		if num < 21 then 
-			num = num + 1
-			for i = 1, num / 2 do
-				i_mod = 2 * i
-				--RR_Test(i_mod .. num)
-				if GetRaidRosterInfo(i_mod) ~= nil and i_mod <= num - 1 then 
-					SendChatMessage("#".. i_mod-1 .." - " .. GetRaidRosterInfo(i_mod-1) .. "" .. "    #" .. i_mod .." - " .. GetRaidRosterInfo(i_mod), rr_AnnounceType1)
-				else
-					SendChatMessage("#".. i_mod-1 .." - " .. GetRaidRosterInfo(i_mod-1), rr_AnnounceType1)
-				end
-				--RR_Test("#".. i .." - " .. GetRaidRosterInfo(i))
-				--RR_Test(num)				
+local function StartGroupRoll(itemLink, rollType)
+	if not IsInGroup() then return RR_Test(RAIDROLL_LOCALE["Group_Required"]) end
+	local names = GroupRoster()
+	if not names or #names == 0 then return end
+	local reroll = rollType == "ReRoll" and RR_Name_Array and SameRoster(names)
+	RR_Name_Array, RR_num = names, #names
+	rr_AnnounceType1 = RR_GroupChannel()
+	rr_AnnounceType2 = RR_GroupChannel(true)
+	local title = reroll and "Re_Rolling" or "Raid_Rolling"
+	local message = RAIDROLL_LOCALE[title]
+	if itemLink then message = "<<" .. RAIDROLL_LOCALE[title .. "_for"] .. itemLink .. " >>" end
+	if not reroll then message = message .. " " .. RAIDROLL_LOCALE["ID_Name"] end
+	SendChatMessage(message, rr_AnnounceType2)
+	if not reroll then
+		local count = RR_num < 21 and 2 or 3
+		for first = 1, RR_num, count do
+			local line = {}
+			for i = first, math.min(first + count - 1, RR_num) do
+				line[#line + 1] = "#" .. i .. " - " .. names[i]
 			end
-		else
-			num = num + 2
-			for i = 1, num / 3 do
-				i_mod = 3 * i
-				--RR_Test(i_mod .. num)
-				if GetRaidRosterInfo(i_mod) ~= nil and i_mod <= num - 2 then
-					SendChatMessage("#".. i_mod-2 .." - " .. GetRaidRosterInfo(i_mod-2) .. "    #" .. i_mod-1 .." - " .. GetRaidRosterInfo(i_mod-1) .. "    #" .. i_mod .." - " .. GetRaidRosterInfo(i_mod), rr_AnnounceType1)
-				elseif GetRaidRosterInfo(i_mod-1) ~= nil and  i_mod <= num-1 then
-					SendChatMessage("#".. i_mod-2 .." - " .. GetRaidRosterInfo(i_mod-2) .. "" .. "    #" .. i_mod-1 .." - " .. GetRaidRosterInfo(i_mod-1), rr_AnnounceType1)
-				else
-					SendChatMessage("#".. i_mod-2 .." - " .. GetRaidRosterInfo(i_mod-2), rr_AnnounceType1)
-				end
-				--RR_Test("#".. i .." - " .. GetRaidRosterInfo(i))
-				--RR_Test(num)				
-			end
-		end
-	else
-	-- Check if there is an item being rolled on
-		if ItemLink == nil then
-			SendChatMessage(RAIDROLL_LOCALE["Re_Rolling"] , rr_AnnounceType2)
-		else
-			SendChatMessage("<<" .. RAIDROLL_LOCALE["Re_Rolling_for"] .. ItemLink .. " >>" , rr_AnnounceType2)
+			SendChatMessage(table.concat(line, "    "), rr_AnnounceType1)
 		end
 	end
-	
-	-- After 2 seconds do a roll
+	RR_Has_Rolled = false
 	Raid_Roll_AutoUpdate_Time = GetTime() + 2
-    Raid_Roll_AutoUpdate:SetScript("OnUpdate", function()
-        if GetTime() >= Raid_Roll_AutoUpdate_Time then
-            Raid_Roll_AutoUpdate_Time = 0
-            Raid_Roll_AutoUpdate:SetScript("OnUpdate", function() end)
-            RR_Roll()
-        end
-    end)
+	Raid_Roll_AutoUpdate:SetScript("OnUpdate", function(self)
+		if GetTime() >= Raid_Roll_AutoUpdate_Time then
+			self:SetScript("OnUpdate", nil)
+			RR_Roll()
+		end
+	end)
 end
 
-function RR_DoAPartyRoll(ItemLink, Type)
+function RR_DoARaidRoll(itemLink, rollType)
+	StartGroupRoll(itemLink, rollType)
+end
 
-	-- Set the number to the amout of people in the party (it ranges from 0-4)
-	RR_num = GetNumPartyMembers() + 1
-	local num = RR_num
-
-	-- Clear the list of people in the raid
-	if RR_Name_Array == nil then 
-		RR_Name_Array = {}
-	end
-	
--- Setup announce types (Party and raid warning if in a party, say if alone)
-	if GetNumPartyMembers() > 0 then
-		rr_AnnounceType1 = "PARTY"
-		rr_AnnounceType2 = "PARTY"
-	else
-		rr_AnnounceType1 = "SAY"
-		rr_AnnounceType2 = "SAY"
-	end
-	
-	-- If the array is empty then we are not doing a reroll
-	if RR_Name_Array[1] == nil then
-		if RaidRoll_DB["debug"] == true then  RR_Test("Name array empty, we are not rerolling") end
-		Type = nil	
-	end
-	
--- Output the list of people to raid chat if its not a reroll
-	if Type ~= "ReRoll" then
-	
-	-- Check if there is an item being rolled on
-		if ItemLink == nil then
-			SendChatMessage(RAIDROLL_LOCALE["Raid_Rolling"] .. " " .. RAIDROLL_LOCALE["ID_Name"] , rr_AnnounceType2)
-		else
-			SendChatMessage("<<" .. RAIDROLL_LOCALE["Raid_Rolling_for"] .. ItemLink .. " >> " .. RAIDROLL_LOCALE["ID_Name"] , rr_AnnounceType2)
-		end
-	
-	-- Add the members of the raid to the name array
-		for i = 1, RR_num do
-			if i == 1 then
-				RR_Name_Array[i] = UnitName("player")
-			else
-				RR_Name_Array[i] = UnitName("party" .. i - 1)
-			end
-		end
-		
-		num = num + 1
-		for i = 1, num / 2 do
-			local i_mod = 2 * i
-			--RR_Test(i_mod .. ", " .. num)
-			if RR_Name_Array[i_mod] ~= nil and i_mod <= num - 1 then 
-				SendChatMessage("#" .. i_mod - 1 .. " - " .. RR_Name_Array[i_mod - 1] .. "    #" .. i_mod .. " - " .. RR_Name_Array[i_mod], rr_AnnounceType1)
-			else
-				SendChatMessage("#" .. i_mod - 1 .. " - " .. RR_Name_Array[i_mod - 1], rr_AnnounceType1)
-			end		
-		end
-	else
-	-- Check if there is an item being rolled on
-		if ItemLink == nil then
-			SendChatMessage(RAIDROLL_LOCALE["Re_Rolling"] , rr_AnnounceType2)
-		else
-			SendChatMessage("<<" .. RAIDROLL_LOCALE["Re_Rolling_for"] .. ItemLink .. " >>" , rr_AnnounceType2)
-		end
-	end
-	
-	-- After 2 seconds do a roll	
-	Raid_Roll_AutoUpdate_Time = GetTime() + 2
-    Raid_Roll_AutoUpdate:SetScript("OnUpdate", function()
-        if GetTime() >= Raid_Roll_AutoUpdate_Time then
-            Raid_Roll_AutoUpdate_Time = 0
-            Raid_Roll_AutoUpdate:SetScript("OnUpdate", function() end)
-            RR_Roll()
-        end
-    end)
+function RR_DoAPartyRoll(itemLink, rollType)
+	StartGroupRoll(itemLink, rollType)
 end
 
 function RR_Roll()
-	RandomRoll(1, RR_num)
+	if not IsInGroup() or not RR_Name_Array or not SameRoster(GroupRoster()) then
+		RR_Has_Rolled = false
+		return RR_Test(RAIDROLL_LOCALE["Roster_Changed"])
+	end
 	RR_Has_Rolled = true
+	Raid_Roll_AutoUpdate_Time = GetTime() + 10
+	RandomRoll(1, RR_num)
 end
 
 function RR_CloseWindow()
@@ -2320,7 +1576,7 @@ function RR_NewRoll()
 	RR_RollFrame:SetHeight(155)
 	RR_ScrollOffset = 0
 	
-	RR_Timestamp = time() + RaidRoll_DBPC[UnitName("player")]["Time_Offset"]
+	StartRollTimer(RaidRoll_DBPC[UnitName("player")].Time_Offset)
 	--RR_Test("Timestamp set to :" .. RR_Timestamp)	--Debugging, displays the timestamp
 	
 	RR_Doing_a_New_Roll = true
@@ -2489,17 +1745,15 @@ function RR_SetupVariables()
 	if RaidRoll_DBPC[UnitName("player")]["RR_PlayerIconID"] == nil then RaidRoll_DBPC[UnitName("player")]["RR_PlayerIconID"] = {} end
 	if RaidRoll_DBPC[UnitName("player")]["RR_PlayerIcon"] == nil then RaidRoll_DBPC[UnitName("player")]["RR_PlayerIcon"] = {} end
 	
-	--[[
-	if RaidRoll_DBPC[UnitName("player")]["RR_Accept_All_Rolls"] == nil then RaidRoll_DBPC[UnitName("player")][""] = RR_Accept_All_Rolls end
-	if RaidRoll_DBPC[UnitName("player")]["RR_Track_Unannounced_Rolls"] == nil then RaidRoll_DBPC[UnitName("player")]["RR_Track_Unannounced_Rolls"] = RR_Track_Unannounced_Rolls end
-	if RaidRoll_DBPC[UnitName("player")]["RR_Roll_Tracking_Enabled"] == nil then RaidRoll_DBPC[UnitName("player")]["RR_Roll_Tracking_Enabled"] = RR_Roll_Tracking_Enabled end
-	if RaidRoll_DBPC[UnitName("player")]["RR_AllowExtraRolls"] == nil then RaidRoll_DBPC[UnitName("player")]["RR_AllowExtraRolls"] = RR_AllowExtraRolls end
-	if RaidRoll_DBPC[UnitName("player")]["RR_Show_Ranks"] == nil then RaidRoll_DBPC[UnitName("player")]["RR_Show_Ranks"] = RR_Show_Ranks end
-	if RaidRoll_DBPC[UnitName("player")]["RR_RankPriority"] == nil then RaidRoll_DBPC[UnitName("player")]["RR_RankPriority"] = RR_RankPriority end
-	if RaidRoll_DBPC[UnitName("player")]["RR_ExtraWidth"] == nil then RaidRoll_DBPC[UnitName("player")]["RR_ExtraWidth"] = RR_ExtraWidth end
-	if RaidRoll_DBPC[UnitName("player")]["RR_ShowGroupNumber"] == nil then RaidRoll_DBPC[UnitName("player")]["RR_ShowGroupNumber"] = RR_ShowGroupNumber end
-	if RaidRoll_DBPC[UnitName("player")]["RR_RollFrameHeight"] == nil then RaidRoll_DBPC[UnitName("player")]["RR_RollFrameHeight"] = RR_RollFrameHeight end
-	--]]
+	local options = RaidRoll_DBPC[UnitName("player")]
+	for _, key in ipairs({"RR_Accept_All_Rolls", "RR_Track_Unannounced_Rolls", "RR_Roll_Tracking_Enabled",
+		"RR_AllowExtraRolls", "RR_Show_Ranks", "RR_RankPriority", "RR_ShowGroupNumber"}) do
+		if options[key] == nil and _G[key] ~= nil then
+			options[key] = _G[key] == true or _G[key] == 1
+		end
+	end
+	if options.RR_ExtraWidth == nil then options.RR_ExtraWidth = tonumber(RR_ExtraWidth) or 0 end
+	if options.RR_RollFrameHeight == nil then options.RR_RollFrameHeight = tonumber(RR_RollFrameHeight) end
 
 	RR_SetupNameFrame()
 	RR_ExtraFrame_Options()
